@@ -8,6 +8,10 @@ The editable preview saves changes locally. Check the status bar for synchroniza
 
 Use the **Panda Note Quick Capture** Start menu shortcut, or set the URL of a Raycast Quicklink to `panda-note://capture`. Invoking it again brings the existing capture window to the front.
 
+## Updates
+
+Choose File → Panda Note releases to open https://github.com/panda-note/panda-winc/releases. Download the Windows x64 installer and run it over the existing installation.
+
 ## Keyboard
 
 Press Esc for Normal mode, then Space to show the available commands. Press i to start typing.

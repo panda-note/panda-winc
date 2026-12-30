@@ -1,0 +1,116 @@
+name: Panda Note Windows
+
+on:
+  pull_request:
+    branches: [panda]
+  workflow_dispatch:
+  push:
+    tags: ['panda-v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: panda-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'panda-note/panda-winc'
+    runs-on: windows-2025
+    timeout-minutes: 120
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_TERM_COLOR: always
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check product version and release ancestry
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw VERSION).Trim()
+          if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw "Expected a stable VERSION" }
+          if ($env:GITHUB_EVENT_NAME -eq 'push') {
+            if ($env:GITHUB_REF -cne "refs/tags/panda-v$version") { throw "Panda tag must match VERSION" }
+            git merge-base --is-ancestor HEAD refs/remotes/origin/panda
+            if ($LASTEXITCODE -ne 0) { throw "Release commit must be on panda" }
+            foreach ($lang in @('en','zh-cn')) {
+              $header = Get-Content "release/panda/notes-$lang.md" -TotalCount 1
+              if (!$header.StartsWith("## $version ")) { throw "Update notes-$lang.md for $version" }
+            }
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Test Panda and the Windows resources
+        shell: pwsh
+        run: |
+          cargo test --locked -p winc --bin panda
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --locked -p panda-core -p winc-i18n -p winc-theme -p winc-config -p winc-typeset --lib
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --locked -p winc-app --features panda --lib -- panda_ release_notes:: shell_integration:: app::snapshot::editor::vim:: app::input::keyboard::ime:: app::snapshot::preview:: app::preview::markdown::tests:: --test-threads=1
+      - name: Build optimized Windows x64 executable
+        if: github.event_name != 'pull_request'
+        run: cargo build --release --locked -p winc --bin panda
+      - name: Package and verify Panda Note
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          PANDA_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path -LiteralPath $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          $v = $env:PANDA_VERSION
+          & $iscc /Q "/DReleaseVersion=$v" release/windows/panda.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $file = "PandaDesktopNext-$v-windows-x86_64-setup.exe"
+          foreach ($path in @('target/release/panda.exe', "release/out/$file")) {
+            $info = (Get-Item -LiteralPath $path).VersionInfo
+            if ($info.ProductName -ne 'Panda Note' -or $info.ProductVersion.Trim() -ne $v) {
+              throw "Unexpected product or version in $path"
+            }
+          }
+          $hash = (Get-FileHash "release/out/$file" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $file" | Set-Content -Encoding ascii "release/out/$file.sha256"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: github.event_name != 'pull_request'
+        with:
+          name: panda-windows
+          if-no-files-found: error
+          path: |
+            release/out/PandaDesktopNext-*-windows-x86_64-setup.exe
+            release/out/PandaDesktopNext-*-windows-x86_64-setup.exe.sha256
+            release/panda/notes-*.md
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/panda-v')
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: panda-windows
+      - name: Publish only the verified Panda tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_NAME" = "panda-v$VERSION"
+          file="PandaDesktopNext-$VERSION-windows-x86_64-setup.exe"
+          (cd out && sha256sum -c "$file.sha256")
+          awk 'NR > 1 && /^## / {exit} NR > 1 {print}' panda/notes-zh-cn.md > description.md
+          test -s description.md
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Panda Note $VERSION" --notes-file description.md \
+            "out/$file" "out/$file.sha256" panda/notes-en.md panda/notes-zh-cn.md

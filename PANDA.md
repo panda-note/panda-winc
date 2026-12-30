@@ -1,6 +1,6 @@
-# Panda Note · Winc Windows 开发版
+# Panda Note · Windows 开发指南
 
-从 [Panda.cmd](Panda.cmd) 启动。默认连接 Panda Server，复用旧版配置与当前 Windows 登录用户的凭据。也可以直接运行 panda.exe，启动器和同步均由同一个 Rust 可执行文件提供。原型不安装系统服务。
+本地编译后从 [Panda.cmd](Panda.cmd) 启动。默认连接 Panda Server，复用旧版配置与当前 Windows 登录用户的凭据。也可以直接运行 panda.exe，启动器和同步均由同一个 Rust 可执行文件提供。构建和上游同步见[发布说明](release/panda/README.md)。
 
 ## 当前工作流
 
