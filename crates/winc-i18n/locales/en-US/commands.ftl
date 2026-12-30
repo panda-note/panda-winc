@@ -384,12 +384,12 @@ cmd-terminal-8 = Terminal: Focus Tab 8
 cmd-terminal-9 = Terminal: Focus Tab 9
 cmd-find-in-terminal = Terminal: Find
 cmd-toggle-terminal-position = Terminal: Toggle Panel Position
-cmd-install-shell-command = Shell Command: Install winc Command
-cmd-uninstall-shell-command = Shell Command: Uninstall winc Command
-shell-command-installed = Installed the winc command: { $path }
-shell-command-installed-hint = Installed the winc command: { $path }. If your terminal can’t find it, add { $dir } to PATH.
-shell-command-uninstalled = Uninstalled the winc command
-shell-command-not-installed = The winc command isn’t installed
+cmd-install-shell-command = Shell Command: Install panda Command
+cmd-uninstall-shell-command = Shell Command: Uninstall panda Command
+shell-command-installed = Installed the panda command: { $path }
+shell-command-installed-hint = Installed the panda command: { $path }. If your terminal can’t find it, add { $dir } to PATH.
+shell-command-uninstalled = Uninstalled the panda command
+shell-command-not-installed = The panda command isn’t installed
 shell-command-occupied = { $path } belongs to another program and wasn’t changed
 shell-command-failed = Couldn’t change { $path }: { $error }
 cmd-maximize-terminal = Terminal: Maximize Panel
@@ -412,7 +412,7 @@ cmd-show-preview-only = Show Preview Only
 cmd-preview-with = Preview With…
 cmd-preview-reveal = Reveal in Preview
 cmd-preview-source = Go to Source
-cmd-preview-builtin = Winc built-in preview
+cmd-preview-builtin = Panda Note built-in preview
 
 ## Command feedback
 
@@ -428,33 +428,33 @@ cmd-one-off-no-new-window = Can’t open a new window from a temporary window
 ## Command line: usage and error output
 
 cmd-cli-usage =
-    Usage: winc [options] [files or folders ...]
+    Usage: panda [options] [files or folders ...]
 
-      winc                  Restore the last opened folder
-      winc .                Open the current folder
-      winc file:line[:col]  Open a file and go to that line; a range also works (file:10-20)
-      winc file line [col]  Go to a line and optional column unless the numbers name existing paths
-      winc new-file         Open a file that doesn’t exist yet; it’s created on save
-      winc ssh://host/folder [ssh://host/file:line[:col]]
+      panda                  Restore the last opened folder
+      panda .                Open the current folder
+      panda file:line[:col]  Open a file and go to that line; a range also works (file:10-20)
+      panda file line [col]  Go to a line and optional column unless the numbers name existing paths
+      panda new-file         Open a file that doesn’t exist yet; it’s created on save
+      panda ssh://host/folder [ssh://host/file:line[:col]]
                             Open a folder on a remote host and files in it (needs the Remote module)
-      winc -                Read standard input (e.g. cargo build 2>&1 | winc -)
-      winc plugin new [--code] plugin-id [-o folder]
+      panda -                Read standard input (e.g. cargo build 2>&1 | panda -)
+      panda plugin new [--code] plugin-id [-o folder]
                             Create a plugin folder with a sample command, toolbar button and translations (named after the ID by default). With --code, create a code plugin instead: a page drawn by a Python script, with a tab bar button, an option and a keyboard action
-      winc plugin check [folder]
+      panda plugin check [folder]
                             Check a plugin folder (the current folder by default) and list its problems
-      winc plugin pack [folder] [-o file.zip]
-                            Check a plugin folder and pack it into a zip that Winc can install (id-version.zip by default)
-      winc plugin import-vscode extension-folder [-o folder]
+      panda plugin pack [folder] [-o file.zip]
+                            Check a plugin folder and pack it into a zip that Panda Note can install (id-version.zip by default)
+      panda plugin import-vscode extension-folder [-o folder]
                             Convert a VS Code extension’s snippets, languages and color themes into a new plugin folder (publisher.name-winc by default)
       -g, --goto file:line[:col]
                             Same as file:line[:col], for tools that call the editor this way
       -d, --diff file1 file2
-                            Compare two files side by side; repeatable (e.g. git difftool: winc -w -d "$LOCAL" "$REMOTE")
+                            Compare two files side by side; repeatable (e.g. git difftool: panda -w -d "$LOCAL" "$REMOTE")
       -m, --merge current incoming base result
-                            Three-way merge, resolving conflicts in the result file (e.g. git mergetool: winc -w -m "$LOCAL" "$REMOTE" "$BASE" "$MERGED")
-      -a, --add             Add folders to the current window’s project (e.g. winc -a .)
-      -w, --wait            Exit after all of the files’ tabs are closed (e.g. git config core.editor "winc -w")
-      -n, --new-instance    Start a separate process instead of handing off to the running Winc
+                            Three-way merge, resolving conflicts in the result file (e.g. git mergetool: panda -w -m "$LOCAL" "$REMOTE" "$BASE" "$MERGED")
+      -a, --add             Add folders to the current window’s project (e.g. panda -a .)
+      -w, --wait            Exit after all of the files’ tabs are closed (e.g. git config core.editor "panda -w")
+      -n, --new-instance    Start a separate process instead of handing off to the running Panda Note
       -h, --help            Show this help
       -v, --version         Show the version
 cmd-cli-unknown-option = Unrecognized option “{ $flag }”
@@ -477,7 +477,7 @@ cmd-cli-wait-folder = “{ $path }” is a folder; --wait can only open files
 cmd-cli-open-failed = Couldn’t open “{ $path }”: { $error }
 cmd-cli-no-such-folder = The folder doesn’t exist
 cmd-cli-event-loop-failed = Couldn’t create the event loop: { $error }
-cmd-cli-plugin-needs-command = winc plugin requires a command: new, check, pack or import-vscode
+cmd-cli-plugin-needs-command = panda plugin requires a command: new, check, pack or import-vscode
 cmd-cli-plugin-unknown-command = Unknown plugin command “{ $command }”: expected new, check, pack or import-vscode
 cmd-cli-plugin-extra-argument = Unexpected argument “{ $arg }”: give at most one plugin folder
 cmd-cli-plugin-output-needs-file = -o requires a file name
@@ -496,7 +496,7 @@ cmd-cli-plugin-summary =
 cmd-cli-plugin-pack-stopped = The plugin has errors and wasn’t packed
 cmd-cli-plugin-pack-several = The folder contains several plugins. Pack each plugin folder separately
 cmd-cli-plugin-checking = Checking { $path }
-cmd-cli-plugin-entry-uncertain = Winc could not identify the script after an unfamiliar option in main.command. If the plugin needs “{ $file }”, list it in main.files.
+cmd-cli-plugin-entry-uncertain = Panda Note could not identify the script after an unfamiliar option in main.command. If the plugin needs “{ $file }”, list it in main.files.
 cmd-cli-plugin-entry-file = “{ $file }” must name a regular file inside the plugin folder. Use an explicit script path in main.command and list dependencies in main.files.
 cmd-cli-plugin-pack-unpackable = Can’t pack “{ $file }”: dot files, symbolic links and files outside the plugin folder are left out
 cmd-cli-plugin-pack-case = “{ $file }” and “{ $other }” differ only in case, which the installer rejects
@@ -513,7 +513,7 @@ cmd-cli-plugin-packed =
 cmd-cli-plugin-new-needs-id = new requires a plugin ID, such as acme.tools
 cmd-cli-plugin-new-invalid-id = Invalid plugin ID “{ $id }”: use lowercase letters, digits, “.”, “-” and “_”, don’t end it with “.”, and don’t start it with a Windows device name such as con, aux or com1
 cmd-cli-plugin-new-extra-argument = Unexpected argument “{ $arg }”: new takes one plugin ID
-cmd-cli-plugin-new-created = Created { $path }. Load it in Winc with Settings → Plugins → Add Plugin → Load Development Plugin.
+cmd-cli-plugin-new-created = Created { $path }. Load it in Panda Note with Settings → Plugins → Add Plugin → Load Development Plugin.
 cmd-cli-plugin-import-needs-folder = import-vscode requires a VS Code extension folder
 cmd-cli-plugin-import-unreadable = Can’t read the extension folder “{ $path }”: { $error }
 cmd-cli-plugin-import-no-manifest = package.json isn’t a JSON object
@@ -521,10 +521,10 @@ cmd-cli-plugin-import-outside = Not a file inside the extension folder
 cmd-cli-plugin-import-too-large = Larger than { $limit } MiB
 cmd-cli-plugin-import-occupied = The output folder “{ $path }” isn’t empty
 cmd-cli-plugin-import-file-skipped = Skipped { $file }: { $error }
-cmd-cli-plugin-import-snippet-syntax = Skipped the snippet “{ $name }” in { $file }: it uses snippet syntax that Winc doesn’t support
+cmd-cli-plugin-import-snippet-syntax = Skipped the snippet “{ $name }” in { $file }: it uses snippet syntax that Panda Note doesn’t support
 cmd-cli-plugin-import-snippet-fields = Skipped the snippet “{ $name }” in { $file }: its prefix or body is missing or invalid
 cmd-cli-plugin-import-language = Skipped { $file }: the language “{ $language }” is neither built in nor defined by the extension
-cmd-cli-plugin-import-extension = Skipped the extension “{ $extension }” of the language “{ $language }”: Winc matches single-part extensions only
+cmd-cli-plugin-import-extension = Skipped the extension “{ $extension }” of the language “{ $language }”: Panda Note matches single-part extensions only
 cmd-cli-plugin-import-not-converted = Not converted: { $items }
 cmd-cli-plugin-import-converted =
     Wrote { $path } with { $snippets ->

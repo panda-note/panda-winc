@@ -64,6 +64,9 @@ pub fn start(
     state: impl Fn(UpdateState) + 'static,
     tick: impl Fn() + 'static,
 ) -> bool {
+    if cfg!(feature = "panda") || std::env::var_os("PANDA_HOME").is_some() {
+        return false;
+    }
     if available() {
         return true;
     }

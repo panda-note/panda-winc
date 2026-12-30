@@ -729,6 +729,7 @@ impl App {
         }
         match key {
             "," | "i" => self.open_panda_settings(key),
+            "releases" => self.open_release_notes_page(),
             "u" | "system" => {
                 let choice = if key == "system" {
                     ThemeChoice::Auto

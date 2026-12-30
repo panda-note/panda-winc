@@ -67,6 +67,10 @@ impl App {
     ///
     /// 没有事件循环（测试）时只打开标签，不请求网络。
     pub(in crate::app) fn open_release_notes(&mut self, scope: Scope) {
+        // Keep the active note and its editing state intact in the single-note UI.
+        if self.panda.is_some() {
+            return self.open_release_notes_page();
+        }
         let title = t!("workspace-release-notes-title");
         let index = self.editor.show_reading(title, Reading::Loading);
         self.release_notes.tab = Some(self.editor.documents[index].id);

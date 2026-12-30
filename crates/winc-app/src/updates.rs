@@ -134,6 +134,10 @@ pub fn start(
     state: impl Fn(UpdateState) + Send + Sync + 'static,
     tick: impl Fn() + Send + 'static,
 ) -> bool {
+    // Panda publishes its own installer. Never accept the upstream update feed or signing key.
+    if cfg!(feature = "panda") || std::env::var_os("PANDA_HOME").is_some() {
+        return false;
+    }
     let feeds = feeds(option_env!("WINC_UPDATE_CHANNELS").unwrap_or_default());
     let Some(key) = option_env!("WINC_UPDATE_PUBLIC_KEY").and_then(public_key) else {
         return false;

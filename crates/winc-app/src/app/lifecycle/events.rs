@@ -127,7 +127,7 @@ impl ApplicationHandler<UserEvent> for App {
             use winit::platform::startup_notify::WindowAttributesExtStartupNotify;
             use winit::platform::wayland::WindowAttributesExtWayland;
             use winit::platform::x11::ActiveEventLoopExtX11;
-            attributes = attributes.with_name("winc", "winc");
+            attributes = attributes.with_name("panda-note", "panda-note");
             // X11 的停靠栏找不到桌面项（AppImage 不安装桌面项）时显示窗口自身的图标。Wayland 上
             // 图标只由桌面项按 app_id 提供，不设置，也就不必解码。
             if event_loop.is_x11()

@@ -824,5 +824,11 @@ pub(in crate::view) fn draw(app: &mut App, f: &mut Frame<'_>) {
         w,
     );
     page.hits.push((back, Back));
+    let version = format!("Panda Note  {}", winc_version::VERSION);
+    let vw = f.measure(Font::ui(size - 1.), &version);
+    let end = w.right().min(app.layout.controls.x.max(w.right() - 150.)) - 16.;
+    if end - vw > 248. {
+        line(f, app, Rect::new(end - vw, 7., vw + 2., 34.), &version, size - 1., p.text_muted, w);
+    }
     app.panda.as_mut().unwrap().settings_page = Some(page);
 }

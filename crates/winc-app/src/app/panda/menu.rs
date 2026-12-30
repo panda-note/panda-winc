@@ -251,6 +251,7 @@ impl App {
         }
         add("File", "Instances…", "i", Key("i"));
         add("File", "Settings…", ",", Key(","));
+        add("File", "Panda Note releases…", "", Key("releases"));
         add("File", "Quit", "Ctrl Q", Edit(A::Quit));
         for (label, shortcut, action) in [
             ("Undo", "Ctrl Z", A::Undo),

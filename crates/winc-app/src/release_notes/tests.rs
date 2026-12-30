@@ -2,6 +2,22 @@
 
 use super::*;
 
+#[test]
+fn panda_releases_are_independent_of_the_editor() {
+    let releases = "https://github.com/panda-note/panda-winc/releases";
+    for locale in [Locale::EnUs, Locale::ZhCn] {
+        assert_eq!(downloads(locale), releases);
+        assert_eq!(page(locale), releases);
+        assert!(url(locale).starts_with(&format!("{releases}/latest/download/")));
+    }
+    for messages in [
+        include_str!("../../../winc-i18n/locales/en-US/workspace.ftl"),
+        include_str!("../../../winc-i18n/locales/zh-CN/workspace.ftl"),
+    ] {
+        assert!(messages.lines().any(|line| line.starts_with("workspace-release-notes-updated = Panda Note") && line.contains("$version")));
+    }
+}
+
 /// 三个版本的更新日志，从新到旧。
 #[test]
 fn images_and_html_are_made_inert_outside_code() {

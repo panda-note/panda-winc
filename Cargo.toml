@@ -8,8 +8,8 @@ edition = "2024"
 rust-version = "1.91"
 publish = false
 license = "GPL-3.0-or-later"
-repository = "https://github.com/DEEIX-AI/Winc"
-homepage = "https://winc.si"
+repository = "https://github.com/panda-note/panda-winc"
+homepage = "https://github.com/panda-note/panda-winc"
 
 [workspace.dependencies]
 winc-config = { path = "crates/winc-config" }
