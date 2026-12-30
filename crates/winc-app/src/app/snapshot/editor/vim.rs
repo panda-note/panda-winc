@@ -453,7 +453,9 @@ fn panda_new_note_starts_in_body_and_keeps_title() {
 fn panda_offline_workspace() {
     use crate::app::panda::{Library, search_rect, split};
     let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
+    // TEMP may contain an 8.3 alias (RUNNER~1). Use the same long paths as the editor.
+    let root = winc_config::files::canonicalize(dir.path()).unwrap();
+    let root = root.as_path();
     let notes = root.join("Notes");
     let tasks = root.join("Tasks");
     std::fs::create_dir_all(&notes).unwrap();
