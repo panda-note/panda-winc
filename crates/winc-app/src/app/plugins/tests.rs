@@ -19,6 +19,7 @@ fn catalog(root: &Path, manifest: &str) -> Arc<PluginCatalog> {
     Arc::new(PluginCatalog::load(root.to_path_buf(), &[], || true))
 }
 
+#[cfg(not(feature = "panda"))]
 #[test]
 fn a_declarative_grant_does_not_activate_a_new_main_process() {
     let dir = tempfile::tempdir().unwrap();
@@ -64,6 +65,7 @@ fn approve_preview(app: &mut App, root: &Path, manifest: &str) {
     app.receive_plugins(Some(loaded));
 }
 
+#[cfg(not(feature = "panda"))]
 #[test]
 fn changing_a_file_or_preview_rule_requires_new_activation_consent() {
     let dir = tempfile::tempdir().unwrap();
@@ -82,6 +84,29 @@ fn changing_a_file_or_preview_rule_requires_new_activation_consent() {
     }
 }
 
+// Panda deliberately disables extension pages, even with a previously approved manifest.
+#[cfg(feature = "panda")]
+#[test]
+fn panda_uses_builtin_preview_even_with_a_saved_plugin_grant() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = activation_app();
+    approve_preview(
+        &mut app,
+        dir.path(),
+        &PREVIEW_MANIFEST.replace("rust", "markdown"),
+    );
+    assert!(!app.plugins_enabled());
+    assert!(!app.plugin_on(0));
+    assert!(app.file_page_for(&dir.path().join("sample.txt")).is_none());
+    app.config.default_language = Some("markdown".into());
+    app.new_file();
+    app.prepare_preview();
+    app.choose_preview_mode(winc_editor::PreviewMode::Preview);
+    app.choose_plugin_preview(Some(("test.activation", "preview")));
+    assert_eq!(app.display_mode(), Some(winc_editor::PreviewMode::Preview));
+}
+
+#[cfg(not(feature = "panda"))]
 #[test]
 fn markdown_default_view_keeps_plugin_changes_local_to_the_tab() {
     use winc_editor::PreviewMode;

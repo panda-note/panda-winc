@@ -396,7 +396,13 @@ fn panda_new_note_starts_in_body_and_keeps_title() {
     app.panels.sidebar.width = 448.;
     app.config.vim_enabled = Some(true);
     app.vim_apply_config();
-    app.set_preview_mode(winc_editor::PreviewMode::Source);
+    app.apply_preview_state();
+    app.choose_preview_mode(winc_editor::PreviewMode::Source);
+    assert_eq!(app.display_mode(), Some(winc_editor::PreviewMode::Source));
+    assert_eq!(
+        app.editor.preview_defaults[winc_editor::PreviewKind::Markdown as usize],
+        winc_editor::PreviewMode::Preview
+    );
     paint(&mut app);
     assert!(app.panda_key(" ", true, false));
     assert!(app.panda_key("n", false, false));
