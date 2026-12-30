@@ -35,6 +35,7 @@ pub(super) fn draw_goto(app: &mut App, frame: &mut Frame<'_>) {
 
         // 跳转到行、储藏说明，或者输入新标签的名字。
         let (title, placeholder, hint) = match &app.bars.prompt_kind {
+            crate::app::PromptKind::Panda { label, op, .. } => (*label, if *op == "due" { "YYYY-MM-DD" } else { "Name" }, "Enter  ·  Save".to_owned()),
             crate::app::PromptKind::GoTo => {
                 let total = app.editor.active().map_or(0, |d| d.text().line_count());
                 (

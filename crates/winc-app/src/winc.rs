@@ -755,6 +755,7 @@ impl Winc {
     fn settle(&mut self) -> (Vec<Request>, bool) {
         self.deliver_lsp();
         self.sync_config();
+        self.settle_panda_popups();
         self.drop_closed();
         for slot in &mut self.windows {
             slot.app.finish_waiting();

@@ -176,6 +176,21 @@ fn draw_page(
 /// 绘制打开了目录但没有标签时的欢迎页：几条常用操作，前面是图标，快捷键放在圆角键帽里；
 /// 点击一项执行该命令，悬停时铺底色。
 pub(super) fn draw_welcome(app: &mut App, frame: &mut Frame<'_>) {
+    if app.panda.is_some() {
+        let area = app.layout.editor;
+        if app.panda.as_ref().is_some_and(|l|l.floating.is_some()){
+            let r=app.panda_focus_button();
+            frame.rect_clipped(r,7.,app.palette.selected,area);
+            let label="Back to floating window";
+            let width=frame.measure(Font::ui(app.fonts.ui),label);
+            ui_text(frame,app,r.x+((r.w-width)*0.5).max(0.),r,label,app.palette.accent,r);
+            return;
+        }
+        let message = if app.panda_compact() { "" } else { "Select a note or press SPC n to create one" };
+        let width = frame.measure(Font::ui(app.fonts.ui), message);
+        ui_text(frame, app, area.x + ((area.w - width) / 2.).max(0.), area, message, app.palette.text_muted, area);
+        return;
+    }
     #[derive(Clone, Copy)]
     enum Icon {
         Open,

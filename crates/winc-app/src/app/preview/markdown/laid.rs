@@ -74,6 +74,8 @@ pub(crate) struct Laid {
     ///
     /// 不能编辑时为 `None`；光标换了叶子块（表格里换了一格）、或者打了字，这一块要重排。
     pub(crate) live: Option<LiveKey>,
+    /// 当前正文无需因光标在同一叶子块内移动而重排。
+    plain_prose: bool,
     /// 上一次找的光标位置和结果（见 [`point_of`]）：滚动时光标不动，不必每帧在大块里再找。
     pub(crate) caret: std::cell::Cell<Option<(usize, Option<Point>)>>,
     /// 应画在上一显示行末尾的光标位置（原文字节偏移），见 [`Laid::set_upstream`]。
@@ -82,7 +84,9 @@ pub(crate) struct Laid {
     pub(crate) height: f32,
     /// 上一次画的时候内容的左边缘（窗口坐标，逻辑像素），鼠标定位用。
     pub(crate) left: f32,
-    /// 上一次画的时候内容四周的留白（逻辑像素），鼠标定位用。
+    /// 左右留白，供折叠按钮和光标标记定位。
+    pub(crate) side_pad: f32,
+    /// 上下留白（逻辑像素），鼠标定位和滚动用。
     pub(crate) pad: f32,
     /// 比正文宽的表格的横向滚动位置（逻辑像素）：键为（顶层块序号，块中表格的序号，见
     /// [`LaidBlock::scrolls`]）。重排后按序号沿用。
@@ -170,6 +174,8 @@ pub(crate) struct Key {
     pub(crate) images: u64,
     /// 代码块是否显示从 1 起的行号（见 `Cx::line_numbers`）。
     pub(crate) numbers: bool,
+    pub(crate) syntax_highlighting: bool,
+    pub(crate) mark: Color,
     /// 代码块是否自动换行（见 `Cx::code_wrap`）。
     pub(crate) code_wrap: bool,
     /// mermaid 图的高度上限（逻辑像素，见 `Cx::tall`）。
@@ -616,10 +622,12 @@ pub(crate) fn lay_out(
         lines: parsed.lines.clone(),
         ranges: current_ranges(parsed, live),
         live: live.map(|l| live_key(l, app.preedit_at(Focus::Editor))),
+        plain_prose: raw.as_ref().is_some_and(|raw| raw.plain_prose()),
         caret: std::cell::Cell::new(None),
         upstream: std::cell::Cell::new(None),
         height: y,
         left: 0.0,
+        side_pad: 0.0,
         pad: 0.0,
         hscroll: HashMap::new(),
         followed: None,
@@ -657,6 +665,16 @@ pub(crate) fn line_box(baseline: f32, size: f32) -> (f32, f32) {
 }
 
 impl Laid {
+    /// Vim 从插入模式退出时光标会左移。普通段落只需重画光标，仍要响应正文和输入法变化。
+    pub(crate) fn matches_live(&self, next: Option<&LiveKey>) -> bool {
+        match (self.live.as_ref(), next) {
+            (Some(old), Some(new)) if self.plain_prose => {
+                old.0 == new.0 && old.1 == new.1 && old.2 == new.2 && new.4.is_empty()
+            }
+            (old, new) => old == new,
+        }
+    }
+
     /// 只滚动、跳转到保留的范围（[`Near`]）之外时就地刷新：离开新范围 `near` 的块释放要画的
     /// 项，进入新范围的已释放的块重新排版，其余的块和各块的位置不变。
     ///

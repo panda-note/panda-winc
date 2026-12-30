@@ -16,6 +16,7 @@ use std::path::PathBuf;
 use winc_editor::goto::{self, TargetPos};
 use winc_i18n::t;
 
+#[cfg(not(feature="panda"))]
 pub mod plugin;
 
 /// 命令行上要打开的一项目录或文件。

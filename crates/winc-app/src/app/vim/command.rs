@@ -540,6 +540,13 @@ impl App {
                 force,
             } => self.vim_write_to(&path, force),
             AppCommand::WriteAll => self.vim_save_all(),
+            AppCommand::Quit { write, .. } if self.panda_compact() => {
+                if write && self.panda.as_ref().is_some_and(|lib| lib.capture) {
+                    self.panda_capture_submit();
+                } else {
+                    self.request_close_window();
+                }
+            }
             AppCommand::Quit { write, force } => {
                 // 差异中先保存可编辑一侧对应的文档，再关闭差异的标签。
                 let target = self.vim_document().map(|doc| doc.id);
@@ -725,6 +732,7 @@ impl App {
 
     /// 保存文档 `id` 之后关闭其标签；保存没有完成（失败、冲突、取消选择路径）时不关闭。
     fn vim_save_then_close(&mut self, id: DocumentId) {
+        if self.panda.as_ref().is_some_and(|lib|lib.capture){return self.panda_capture_submit();}
         if self.close_dialog_pending() || self.page_request_pending(id) {
             return;
         }

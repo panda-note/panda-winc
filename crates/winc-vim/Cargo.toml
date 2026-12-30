@@ -9,6 +9,7 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
+jieba-rs = "0.10.4"
 winc-core.workspace = true
 
 [dev-dependencies]

@@ -13,6 +13,42 @@ impl App {
         // 按住修饰键点击不算单按修饰键。
         self.input.taps = Default::default();
         self.dismiss_tooltip();
+        if self.todo_open(){
+            let (x,y)=self.pointer.mouse;
+            if button==MouseButton::Left{ self.todo_click(x,y); }
+            return;
+        }
+        if let Some(page)=self.settings_page(){
+            let (x,y)=self.pointer.mouse;
+            if !self.window_control_areas().any(|(r,_)|self.window.controls&&r.contains(x,y)){
+                if button==MouseButton::Left && let Some(a)=page.action(x,y){
+                    self.settings_action(a);
+                    if matches!(a,crate::app::panda::settings::Action::Field(_)){self.click_field(x,y);}
+                }
+                return;
+            }
+        }
+        if let Some(lib) = &mut self.panda {
+            lib.leader = false;
+        }
+        if self.panda.is_some() && self.search_dialog.open {
+            if button==MouseButton::Left {self.panda_find_pointer(None);}
+            return;
+        }
+        if self.panda_title_active() {
+            let (x,y)=self.pointer.mouse;
+            if self.panda_title_rect().contains(x,y){
+                if button==MouseButton::Left {self.click_field(x,y);}
+                return;
+            }
+            self.submit_prompt();
+        }
+        if button == MouseButton::Right && self.panda_context(false) {
+            return;
+        }
+        if button == MouseButton::Left && self.panda_pointer(None) {
+            return;
+        }
         if self.pointer.drag == Drag::PageCanvas && self.canvas_press(button, 1) {
             return;
         }

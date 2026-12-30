@@ -292,6 +292,10 @@ pub struct Config {
     ///
     /// 可用范围见 [`Config::EDITOR_SIZE_RANGE`]。
     pub markdown_size: Option<f32>,
+    /// Markdown 源码和围栏代码块的语法高亮，默认为开。
+    pub markdown_syntax_highlighting: Option<bool>,
+    /// Markdown 荧光笔底色，未设置时用主题默认的黄色。
+    pub markdown_mark_color: Option<String>,
     /// Markdown 预览是否显示行号，默认为是：可编辑的预览在左侧写原文行号，其余预览在代码块中
     /// 写从 1 起的行号。
     pub markdown_line_numbers: Option<bool>,

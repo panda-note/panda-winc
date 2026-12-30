@@ -52,6 +52,7 @@ fn draw_results_scrollbar(app: &mut App, frame: &mut Frame<'_>, list: Rect) {
 /// 样式与其他对话框相同：标题行右端是范围、「在底部显示」和关闭按钮，输入框、分段控件和按钮
 /// 沿用侧栏搜索、设置和表单对话框的样式，结果列表与跳转到定义的列表相同。
 fn draw_dialog(app: &mut App, frame: &mut Frame<'_>) {
+    if app.panda.is_some(){return crate::view::panda::find(app,frame);}
     app.load_search_preview();
     let parts = dialog_parts(app, frame);
     let p = &*app.palette;
@@ -224,10 +225,15 @@ fn draw_dialog(app: &mut App, frame: &mut Frame<'_>) {
             let head = parts.preview_head;
             frame.rect_clipped(line(head.y), 0.0, p.separator, card);
             let place = places.items.get(d.selected)?;
-            let (dir, name) = match place.relative.rsplit_once('/') {
-                Some((dir, name)) => (dir, name),
-                None => ("", place.relative.as_str()),
-            };
+            let (dir, name) =
+                if let Some(title) = app.panda.as_ref().and_then(|lib| lib.title(&place.path)) {
+                    ("", title)
+                } else {
+                    match place.relative.rsplit_once('/') {
+                        Some((dir, name)) => (dir, name),
+                        None => ("", place.relative.as_str()),
+                    }
+                };
             let icon = (
                 head.x + PICKER_ICON_X,
                 icon_center_y(app, head, app.fonts.ui),

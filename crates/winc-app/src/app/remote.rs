@@ -821,7 +821,9 @@ impl App {
     }
 
     /// 远程模块是否启用。
+    #[inline(always)]
     pub(crate) fn remote_enabled(&self) -> bool {
+        if cfg!(feature="panda"){return false;}
         self.config.remote_enabled.unwrap_or(false)
     }
 

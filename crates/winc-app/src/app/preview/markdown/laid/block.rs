@@ -1,6 +1,27 @@
 //! 排一个顶层块：排版上下文、光标所在顶层块的原文，以及单块排版。整篇排版（[`super::lay_out`]）
 //! 与保留范围的就地刷新（[`Laid::refresh_near`](super::Laid::refresh_near)）共用。
 
+impl LiveRaw {
+    /// 只有普通正文在移动光标时一定不会改变标记的显隐或组字的位置。
+    /// 在排版时判定一次，避免每帧重新扫描长段落。行首尾空白与空行也可能按光标位置显隐。
+    pub(super) fn plain_prose(&self) -> bool {
+        self.prose
+            && self.preedit.is_none()
+            && self.text.get(self.leaf.clone()).is_some_and(|text| {
+                !text.is_empty()
+                    && text.lines().all(|line| {
+                        !line.is_empty()
+                            && line.trim().len() == line.len()
+                            && !line.bytes().any(|b| {
+                                b.is_ascii_control()
+                                    || (b.is_ascii_punctuation()
+                                        && !matches!(b, b',' | b'.' | b'?' | b';'))
+                            })
+                    })
+            })
+    }
+}
+
 use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
@@ -91,11 +112,12 @@ pub(super) fn with_cx<R>(
         for v in [key.width, key.base, key.tall] {
             v.to_bits().hash(h);
         }
-        for c in [key.text, key.background] {
+        for c in [key.text, key.background, key.mark] {
             [c.r, c.g, c.b, c.a].map(f32::to_bits).hash(h);
         }
         key.images.hash(h);
         key.numbers.hash(h);
+        key.syntax_highlighting.hash(h);
     }));
     let p = &*app.palette;
     let doc = app.editor.active().and_then(|d| d.path.clone());
@@ -109,6 +131,9 @@ pub(super) fn with_cx<R>(
     };
     let token = |kind| p.token(kind);
     let markdown = &mut app.preview.markdown;
+    let mut colors = Colors::new(p.text, p.text_muted, p.accent, p.dark);
+    colors.syntax_highlighting = key.syntax_highlighting;
+    colors.mark = key.mark;
     let mut cx = Cx {
         frame,
         base: key.base,
@@ -116,7 +141,7 @@ pub(super) fn with_cx<R>(
         token: &token,
         surface: p.editor_bg,
         accent: p.accent,
-        colors: Colors::new(p.text, p.text_muted, p.accent, p.dark),
+        colors,
         dark: p.dark,
         images: &markdown.images,
         image_path: &image_path,

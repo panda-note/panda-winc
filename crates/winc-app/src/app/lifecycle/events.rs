@@ -81,7 +81,7 @@ impl ApplicationHandler<UserEvent> for App {
         // 建窗口之前能定下的外观；X11、Wayland 上总能定下。
         let theme = forced_theme(&self.appearance.theme_choice).or_else(|| self.system_theme());
         let mut attributes = Window::default_attributes()
-            .with_title(&title)
+            .with_title(if self.panda.is_some() { "Panda Note" } else { &title })
             .with_inner_size(LogicalSize::new(width, height))
             .with_min_inner_size(LogicalSize::new(min_w, min_h))
             .with_theme(theme)
@@ -673,6 +673,9 @@ impl App {
     /// 窗口获得或失去焦点时的处理：光标闪烁、检查磁盘上的改动、自动保存等。
     pub(in crate::app) fn focus_changed(&mut self, focused: bool) {
         self.window.focused = focused;
+        if !focused && let Some(panda) = &mut self.panda {
+            panda.leader = false;
+        }
         // 其他窗口可能改过候选窗的位置，下一帧重新设置。
         self.ime.last_area = None;
         if !focused && self.plugins.is_some() {
@@ -1144,6 +1147,8 @@ impl App {
 
         let committed = self.git.commit.committed.as_ref().map(|(_, t)| *t);
         let mut wake = [
+            self.panda_tick(now),
+            self.panda_lint_tick(now),
             self.status.until,
             notice_due,
             committed,

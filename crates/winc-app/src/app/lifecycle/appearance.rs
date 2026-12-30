@@ -458,6 +458,11 @@ pub(super) fn configured_theme_slot(config: &Config, themes: &Themes, dark: bool
     } else {
         &config.light_theme
     };
+    if cfg!(feature="panda") {
+        let fallback=if dark {"panda-bamboo-dark"} else {"panda-bamboo"};
+        return id.as_deref().filter(|id|id.starts_with("panda-"))
+            .and_then(|id|themes.index_of(dark,id)).unwrap_or_else(||themes.index(dark,Some(fallback)));
+    }
     themes.index(dark, id.as_deref())
 }
 

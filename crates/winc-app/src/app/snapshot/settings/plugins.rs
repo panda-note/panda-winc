@@ -1,5 +1,6 @@
 //! 插件页及工具选择。
 
+#[cfg(not(feature="panda"))]
 mod authoring;
 mod code;
 mod code_asks;

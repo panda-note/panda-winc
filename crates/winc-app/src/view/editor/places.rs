@@ -416,7 +416,7 @@ pub(in crate::view) fn draw_rows(
             frame.rect_clipped(row.inset(6.0, 1.0), RADIUS_ROW, color, clip);
         }
 
-        let name = file_name(place);
+        let name = app.panda.as_ref().and_then(|lib|lib.title(&place.path)).unwrap_or_else(||file_name(place));
         number.clear();
         if bookmarks && !name.is_empty() {
             number.push(':');

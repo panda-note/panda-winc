@@ -480,6 +480,7 @@ impl App {
         let Some(kind) = doc.preview_kind() else {
             return;
         };
+        if self.panda.is_some() && kind==PreviewKind::Markdown{return;}
         self.editor.preview_defaults[kind as usize] = mode;
         let saved = match mode {
             PreviewMode::Source => None,
@@ -496,6 +497,7 @@ impl App {
     /// 按 `state.json` 记下的方式设定之后打开的各类能预览的文件的显示方式（新开窗口时）。
     pub(crate) fn apply_preview_state(&mut self) {
         self.editor.preview_defaults = preview_defaults(&self.state);
+        if self.panda.is_some(){self.editor.preview_defaults[PreviewKind::Markdown as usize]=PreviewMode::Preview;}
     }
 
     /// 当前标签换成 `mode` 显示（标签栏右端的三段切换）。

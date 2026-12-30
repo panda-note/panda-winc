@@ -4,6 +4,11 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 fn main() {
+    #[cfg(all(windows, feature = "panda"))]
+    if std::env::var_os("PANDA_HOME").is_none() {
+        panda_core::run_launcher();
+        return;
+    }
     winc_app::run();
 }
 
@@ -39,7 +44,7 @@ mod tests {
 
     #[test]
     fn app_resources_embeds_valid_version_info() {
-        let ico = std::fs::read("../winc-app/assets/winc.ico").expect("read winc.ico");
+        let ico = std::fs::read("../winc-app/assets/panda.ico").expect("read panda.ico");
         let res = build_icon::app_resources(&ico, 1, "0.3.1030").expect("build .res");
 
         // 遍历 `.res` 记录，找到 RT_VERSION (16) / ID 1。
@@ -100,12 +105,12 @@ mod tests {
         }
         assert_eq!(
             strings.get("FileDescription").map(String::as_str),
-            Some("Winc")
+            Some("Panda Note")
         );
-        assert_eq!(strings.get("ProductName").map(String::as_str), Some("Winc"));
+        assert_eq!(strings.get("ProductName").map(String::as_str), Some("Panda Note"));
         assert_eq!(
             strings.get("OriginalFilename").map(String::as_str),
-            Some("winc.exe")
+            Some("panda.exe")
         );
         assert_eq!(
             strings.get("FileVersion").map(String::as_str),

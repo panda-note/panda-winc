@@ -22,6 +22,26 @@ impl App {
     pub(in crate::app) fn run_action(&mut self, action: Action) -> bool {
         use Action::*;
 
+        if self.panda.is_some() {
+            match action {
+                Settings => { self.panda_action(","); return true; }
+                OpenFile | OpenFolder | NewWindow | SaveAs | SplitRight | SplitDown |
+                MoveToSplitRight | MoveToSplitDown | ToggleTerminal | ToggleTerminalPanel |
+                CopyToNewWindow | ExportSettings | ImportSettings => return true,
+                ToggleSidebar if self.panda_compact() => return true,
+                ShowCommands=>{self.panda_action("p");return true;}
+                NewFile => {
+                    let task = self.panda.as_ref().is_some_and(|l| l.todos);
+                    self.panda_action(if task { "a" } else { "n" });
+                    return true;
+                }
+                FindInFiles | OpenSearchDialog | QuickOpen => {
+                    self.panda_action("/");
+                    return true;
+                }
+                _ => {}
+            }
+        }
         if !self.action_available(action) {
             return false;
         }
@@ -935,6 +955,41 @@ impl App {
 
     /// 命令当前是否可用：属于某个模块的命令只在模块开着时可用。
     pub(in crate::app) fn action_available(&self, action: Action) -> bool {
+        if self.panda.is_some() {
+            use Action::*;
+            if action.module().is_some()
+                || !(matches!(action.group(), Group::Edit | Group::Find)
+                    || matches!(
+                        action,
+                        NewFile
+                            | ShowCommands
+                            | Save
+                            | SaveAll
+                            | Quit
+                            | CloseWindow
+                            | QuickOpen
+                            | GoToLine
+                            | OpenLink
+                            | GoBack
+                            | GoForward
+                            | ToggleSidebar
+                            | TogglePreview
+                            | ShowPreviewSource
+                            | ShowPreviewSplit
+                            | ShowPreviewOnly
+                            | ToggleWordWrap
+                            | IncreaseFontSize
+                            | DecreaseFontSize
+                            | ResetFontSize
+                            | ZoomIn
+                            | ZoomOut
+                            | ResetZoom
+                            | ToggleFullScreen
+                    ))
+            {
+                return false;
+            }
+        }
         if self.focus == Focus::Editor
             && action.group() == Group::Edit
             && !matches!(action, Action::Copy | Action::SelectAll)

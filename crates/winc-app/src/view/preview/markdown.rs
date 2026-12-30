@@ -153,23 +153,25 @@ pub(in crate::view) fn draw(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
     let Some(parsed) = app.preview.markdown.parsed.clone() else {
         return;
     };
-    let pad = if area.w >= 600.0 { PAD } else { PAD_NARROW };
+    let side_pad = if area.w >= 600.0 { PAD } else { PAD_NARROW };
+    // Panda already separates the note title and body in the window layout.
+    let pad = if app.panda.is_some() { 6.0 } else { side_pad };
     let widest = match app.config.markdown_text_width.unwrap_or_default() {
         winc_config::TextWidth::Standard => MAX_WIDTH,
         winc_config::TextWidth::Wide => WIDE_WIDTH,
         winc_config::TextWidth::Full => f32::MAX,
     };
-    let width = (area.w - pad * 2.0).clamp(1.0, widest).floor();
+    let width = (area.w - side_pad * 2.0).clamp(1.0, widest).floor();
     let left = (area.x + (area.w - width) / 2.0).round();
     // 有标题列表时正文左侧为指示条留出位置，留白不足时正文右移并变窄。钉住的列表占一列，
     // 同样由正文让出；让出后正文窄于 `TOC_PINNED_BODY` 时只保留指示条的位置。
     let numbers = number_room(app, frame);
     let handles = drag::shows_handles(app);
     let gutter_w = drag::left_gutter(app, numbers);
-    let narrowed = |to: f32| (area.right() - pad - to).floor();
+    let narrowed = |to: f32| (area.right() - side_pad - to).floor();
     let outline = shows_outline(app) && has_outline(&parsed);
     let bars = area.x + TOC_ROOM + numbers;
-    let max_toc = (area.w - pad - TOC_PINNED_EDGE - gutter_w - TOC_PINNED_BODY).floor();
+    let max_toc = (area.w - side_pad - TOC_PINNED_EDGE - gutter_w - TOC_PINNED_BODY).floor();
     app.preview.markdown.toc_max_width = max_toc.clamp(0.0, TOC_PINNED_MAX);
     let pinned_col = (outline && app.state.markdown_toc_pinned)
         .then(|| match app.markdown_toc_width() {
@@ -197,9 +199,16 @@ pub(in crate::view) fn draw(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
         let floor = match (outline, pinned_col) {
             (true, Some(col)) => area.x + TOC_PINNED_EDGE + col,
             (true, None) => area.x + TOC_ROOM,
-            (false, _) => area.x + pad,
+            (false, _) => area.x + side_pad,
         };
-        (left, width) = drag_view::make_room(numbers, (left, width), floor, area.right() - pad);
+        (left, width) = drag_view::make_room(numbers, (left, width), floor, area.right() - side_pad);
+    } else if app.panda.is_some() && numbers > 0.0 {
+        // Keep the full line number visible even without an outline or drag handles.
+        let min_left = area.x + 6.0 + numbers.ceil();
+        if left < min_left {
+            left = min_left;
+            width = width.min(narrowed(left)).max(1.0);
+        }
     }
     app.hits.markdown_numbers = numbers;
     // 比正文宽的表格占用两侧留白，左侧让出行号、拖动把手和标题目录（含未钉住时的指示条），避免表格
@@ -210,9 +219,9 @@ pub(in crate::view) fn draw(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
             let left_bleed = if numbers > 0.0 || handles || outline {
                 0.0
             } else {
-                (left - (area.x + pad)).max(0.0)
+                (left - (area.x + side_pad)).max(0.0)
             };
-            let right = (area.right() - pad - (left + width)).max(0.0);
+            let right = (area.right() - side_pad - (left + width)).max(0.0);
             (left_bleed, right)
         }
         false => (0.0, 0.0),
@@ -235,6 +244,11 @@ pub(in crate::view) fn draw(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
         images: app.preview.markdown.images_version,
         // 可编辑的预览在左侧按原文编行号，代码块里不再另编。
         numbers: app.markdown_line_numbers_on() && !app.markdown_live(),
+        syntax_highlighting: app.config.markdown_syntax_highlighting != Some(false),
+        mark: winc_typeset::Colors::mark_color(
+            p.dark,
+            app.config.markdown_mark_color.as_deref().unwrap_or_default(),
+        ),
         code_wrap: !app.state.markdown_code_nowrap,
         tall: (area.h * TALL_SHARE).round().max(TALL_MIN),
         bleed,
@@ -284,6 +298,7 @@ pub(in crate::view) fn draw(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
         },
     );
     laid.left = left;
+    laid.side_pad = side_pad;
     laid.pad = pad;
     laid.set_upstream(app.live_upstream());
     app.preview.markdown.height = laid.height + pad * 2.0;
@@ -902,7 +917,9 @@ pub(in crate::view) fn draw(app: &mut App, frame: &mut Frame<'_>, area: Rect) {
             .or_else(|| {
                 laid.ranges
                     .first()
-                    .is_none_or(|r| source < r.start)
+                    // An empty paragraph may be represented by a 0..0 block
+                    // without a text span. It still needs an insertion point.
+                    .is_none_or(|r| source < r.start || (source == 0 && r.is_empty()))
                     .then_some((0.0, pad, (key.base * 0.85 * 1.4).round()))
             })?;
         let block = laid

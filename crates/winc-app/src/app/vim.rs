@@ -293,6 +293,7 @@ impl App {
     /// 返回输入条的位置：Vim 模式的命令行与查找占状态栏所在的一行，其余位于右上角浮层所在区域
     /// （[`App::overlay_area`]）的顶部居中。
     pub(crate) fn prompt_bar(&self) -> Rect {
+        if self.panda_title_active(){return self.panda_title_rect();}
         if self.bars.prompt_kind.is_vim() {
             self.layout.status
         } else {
@@ -313,7 +314,12 @@ impl App {
 
     /// Vim 层是否作用于可编辑的 Markdown 预览：预览占满编辑区、可以编辑且已经排版。
     fn vim_in_preview(&self) -> bool {
-        self.markdown_live() && self.preview.markdown.layout.is_some() && !self.diff_active()
+        // A new note takes input before its first preview frame. Display-row
+        // motions still use the optional layout in vim_with.
+        self.markdown_live()
+            && (self.preview.markdown.layout.is_some()
+                || self.panda.is_some() && self.live_caret_shown())
+            && !self.diff_active()
     }
 
     /// 「快捷键」页的一行中是否有被 Vim 层占用的键，见 [`Self::vim_taken_key`]。

@@ -272,6 +272,7 @@ impl App {
             ask_on_quit: Arc::new(AtomicBool::new(false)),
             deleted_told: HashSet::new(),
             auto_save_watch: Default::default(),
+            panda: crate::app::panda::Library::load(),
             notices: Default::default(),
             frame: crate::app::lifecycle::FrameState {
                 renderer: None,
@@ -307,6 +308,11 @@ impl App {
                 handoff: None,
             },
         };
+        if app.panda.is_some() {
+            app.panels.sidebar.width = 448.;
+            app.panels.sidebar.visible = true;
+            app.panels.sidebar.view = SidebarView::Files;
+        }
         app.apply_saved_search_options();
         app.apply_encoding_settings();
         app.apply_hidden_files();

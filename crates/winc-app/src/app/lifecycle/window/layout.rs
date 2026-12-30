@@ -117,6 +117,37 @@ impl App {
         self.place_docked_outline();
         self.place_docked_open_editors();
         self.place_window_controls();
+        if self.panda.is_some() {
+            self.layout.sidebar_button = Rect::default();
+        }
+        if self.panda_compact() {
+            let l = &mut self.layout;
+            let start = l.top_bar.x.max(l.controls_left.right()) + 6.;
+            l.tabs.w = (l.tabs.right() - start).max(0.);
+            l.tabs.x = start;
+        }
+        if self.panda_main() {
+            // The OS caption is reserved for global actions. Keep all three column headers level.
+            let l = &mut self.layout;
+            let top = TOP_BAR_END + 2.;
+            let bottom = (top + winc_theme::TOP_BAR).min(l.status.y);
+            l.sidebar.h = (l.sidebar.bottom() - top).max(0.);
+            l.sidebar.y = top;
+            l.splitter.y = top;
+            l.splitter.h = l.sidebar.h;
+            l.sidebar_header = Rect::new(l.sidebar.x, top, l.sidebar.w, winc_theme::TOP_BAR);
+            l.tree.y = bottom;
+            l.tree.h = (l.status.y - bottom).max(0.);
+            l.top_bar.y = top;
+            l.tabs = l.top_bar.inset(6., 0.);
+            let bottom = (bottom + 10.).min(l.status.y);
+            l.top_bar.h = (bottom - top).max(0.);
+            for rect in [&mut l.editor, &mut l.gutter, &mut l.text] {
+                rect.h = (rect.bottom() - bottom).max(0.);
+                rect.y = bottom;
+            }
+            l.search = Layout::search_rect(l.editor, rows);
+        }
         self.place_panes();
         // 编辑区宽度已定：合并提交的审阅按它决定显示三栏还是两栏差异，之后的排布按结果进行。
         self.fit_merge_review();
@@ -174,6 +205,9 @@ impl App {
         self.place_plugin_buttons();
         self.place_preview_button();
         self.place_bar_buttons();
+        if self.panda_main() && self.layout.preview.w > 0. {
+            self.layout.preview.x -= 68.;
+        }
         self.place_split();
         self.place_preview_page();
         self.place_merge_panes();
@@ -207,12 +241,17 @@ impl App {
     /// 在可预览与不可预览的文件之间切换时，按钮组按比例从右侧展开或收起，标签栏随之让出或
     /// 收回空间。
     fn place_preview_button(&mut self) {
+        if self.panda_compact() {
+            self.layout.preview = Rect::default();
+            return;
+        }
         let present = self.can_show_preview();
         let extra = self.provider_width();
         let share = self.motion.module_fx.preview.share(present);
+        let show_split = self.show_split_button();
         let l = &mut self.layout;
         l.preview = Rect::default();
-        let full = winc_layout::PREVIEW_GROUP_W + extra;
+        let full = if show_split { winc_layout::PREVIEW_GROUP_W } else { BUTTON * 2. + TAB_GAP } + extra;
         if share <= 0.0 || l.tabs.w < full * 2.0 {
             return;
         }

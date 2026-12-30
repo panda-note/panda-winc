@@ -50,7 +50,7 @@ pub(super) fn draw_source_numbers(app: &App, frame: &mut Frame<'_>, area: Rect, 
 /// 行是向左展开的表格时，竖条随表格的左边缘左移，不压在表格上。
 pub(crate) fn caret_bar(laid: &Laid, (y, h): (f32, f32), top: f32) -> Rect {
     let spread = (laid.table_span(y + h / 2.0 - laid.pad)).map_or(0.0, |(x, _)| x.min(0.0));
-    Rect::new(laid.left + spread - laid.pad / 2.0 - 1.0, top + y, 2.0, h)
+    Rect::new(laid.left + spread - laid.side_pad / 2.0 - 1.0, top + y, 2.0, h)
 }
 
 /// 在标题左边画收起、展开下面一节的箭头：鼠标在标题上时显示，收起的标题一直显示，朝右；
@@ -73,7 +73,7 @@ pub(super) fn draw_heading_folds(
     let (mx, my) = app.mouse();
     let p = &*app.palette;
     let numbers = app.markdown_line_numbers_on() && app.markdown_live();
-    let x = drag::fold_center(laid.left, numbers, laid.pad);
+    let x = drag::fold_center(laid.left, numbers, laid.side_pad);
     let view = scroll - laid.pad;
     for i in laid.blocks_in(view, view + area.h) {
         let Some(section) = laid.sections.get(i).and_then(Option::as_ref) else {

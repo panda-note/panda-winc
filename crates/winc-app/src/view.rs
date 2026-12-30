@@ -51,6 +51,7 @@ mod suggest;
 mod terminal;
 mod tooltip;
 mod workspace;
+mod panda;
 
 use card::{blend_card, draw_card_ghost, draw_moving_card, draw_pop_in};
 use drag::{draw_commit_drag, draw_file_drop, draw_move_card, draw_tab_drag, draw_tree_drag};
@@ -162,8 +163,15 @@ fn draw_tab_drop(app: &App, frame: &mut Frame<'_>) {
 /// 绘制顺序为：先绘制底色（[`base`]）和侧栏、顶栏、编辑区、状态栏，再绘制查找条、跳转条、
 /// 快速打开卡片、提示条等浮层；设置浮层打开时覆盖整个窗口并直接返回，其余情况最后绘制悬停提示。
 pub fn draw(app: &mut App, frame: &mut Frame<'_>) {
+    if app.settings_page().is_some(){
+        panda::settings::draw(app,frame);
+        draw_window_controls(app,frame);
+        draw_linux_window_border(app,frame);
+        return;
+    }
     app.sweep_ghost_text();
     draw_contents(app, frame);
+    if app.todo_open(){panda::todo::draw(app,frame);}
     draw_linux_window_border(app, frame);
 }
 
@@ -302,12 +310,15 @@ fn draw_contents(app: &mut App, frame: &mut Frame<'_>) {
         git::panel::draw_git_panel(app, frame);
     }
     // 侧栏开关和窗口按钮画在终端之上：面板在右边、最大化且侧栏收起时伸到它们下面。
-    if !partial || frame.damaged(layout.top_bar) || frame.damaged(layout.sidebar) {
-        draw_sidebar_button(app, frame);
+    let header=crate::app::panda::Header::layout(&layout);
+    if !partial || frame.damaged(layout.top_bar) || frame.damaged(layout.sidebar) || (app.panda_main() && frame.damaged(header.bar)) {
+        if app.panda_main(){panda::header(app,frame,&header);}
+        if app.panda.is_none() { draw_sidebar_button(app, frame); }
         draw_window_controls(app, frame);
     }
     if !partial || frame.damaged(layout.status) {
         draw_status(app, frame);
+        panda::leader(app, frame);
     }
     draw_island_corners(app, frame, !covered && !git_full, !git_full);
     draw_file_drop(app, frame);
@@ -340,7 +351,7 @@ fn draw_contents(app: &mut App, frame: &mut Frame<'_>) {
     draw_card_ghost(app, frame, Card::Picker);
     if bar_open {
         let rect = app.prompt_bar();
-        draw_moving_card(app, frame, Card::Bar, rect, draw_goto);
+        if app.panda_title_active(){panda::edit_title(app,frame);}else{draw_moving_card(app, frame, Card::Bar, rect, draw_goto);}
     }
     let form_picker = app.picker_chooses_form_base();
     if picker_open && !form_picker {
@@ -1049,8 +1060,16 @@ fn draw_search_options(
 /// 调试构建中 `background` 的不透明度小于 1 时触发断言。
 fn draw_card(frame: &mut Frame<'_>, p: &Palette, rect: Rect, radius: f32, background: Color) {
     debug_assert!(background.a >= 1.0, "卡片的底色要不透明");
-    draw_card_frame(frame, p, rect, radius);
-    frame.rounded(rect, radius, background);
+    if cfg!(feature = "panda") {
+        let edge = rect.inset(-1., -1.);
+        let covered = frame.covered(rect, radius);
+        frame.shadow(rect, radius, 16., 4., p.shadow, Some(covered));
+        panda::surface(frame, edge, radius + 1., p.popup_border, edge);
+        panda::surface(frame, rect, radius, background, rect);
+    } else {
+        draw_card_frame(frame, p, rect, radius);
+        frame.rounded(rect, radius, background);
+    }
 }
 
 /// 绘制带旋转图标的进行中按钮（如「正在下载…」「正在克隆…」）。

@@ -5,6 +5,59 @@ use super::*;
 /// 回归：输入之后、重新解析之前，光标所在块的范围来自上一版文档。文档变短或范围落在多字节
 /// 字符中间时，绘制或按回车不应 panic（发布版中 panic 即进程中止）。
 #[test]
+fn panda_preview_escape_dismisses_markdown_commands() {
+    use winc_vim::{Mode, notation};
+    use winit::keyboard::{Key, NamedKey};
+    let (mut app, dir) = live_doc("panda-slash-escape", "正文\n\n");
+    app.config.vim_enabled = Some(true);
+    app.vim_apply_config();
+    app.start_live_editing();
+    for key in notation::parse("i") {
+        assert!(app.vim_press(key));
+    }
+    app.track_suggest();
+    app.run(winc_editor::Command::Insert("/".into()));
+    app.track_suggest();
+    paint(&mut app);
+    assert!(app.hits.suggest_card.is_some());
+    assert!(app.suggest_key(&Key::Named(NamedKey::Escape)));
+    assert_eq!(app.vim_mode(), Some(Mode::Normal));
+    assert!(app.hits.suggest_card.is_none());
+    drop(app);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn panda_preview_reflows_markers_and_composition() {
+    use winit::event::Ime;
+    let (mut app, dir) = live_doc("panda-markers", "普通正文\n\n前文 **强调** 后文");
+    app.focus = crate::app::Focus::Editor;
+    app.start_live_editing();
+    let block = |app: &App, i: usize| {
+        app.preview.markdown.layout.as_ref().unwrap().blocks[i]
+            .block
+            .clone()
+    };
+    paint(&mut app);
+    let plain = block(&app, 0);
+    app.on_ime(Ime::Preedit("ni".into(), Some((2, 2))));
+    paint(&mut app);
+    assert!(!std::sync::Arc::ptr_eq(&plain, &block(&app, 0)));
+    app.on_ime(Ime::Preedit(String::new(), None));
+    app.on_ime(Ime::Commit("你".into()));
+    settle(&mut app);
+    assert!(doc_text(&app).starts_with("你普通正文"));
+    app.editor.active_mut().unwrap().selection = winc_core::Selection::point(8);
+    paint(&mut app);
+    let before = block(&app, 1);
+    app.editor.active_mut().unwrap().selection = winc_core::Selection::point(12);
+    paint(&mut app);
+    assert!(!std::sync::Arc::ptr_eq(&before, &block(&app, 1)));
+    drop(app);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn edits_before_the_next_parse_keep_the_live_block_inside_the_text() {
     use winit::keyboard::{Key, NamedKey};
 
@@ -40,6 +93,55 @@ fn edits_before_the_next_parse_keep_the_live_block_inside_the_text() {
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
+}
+
+#[test]
+fn panda_preview_escape_layout() {
+    use std::time::Instant;
+    use winc_vim::{Mode, notation};
+    let text = "这是用来测试可编辑预览的中文段落，下一行还是一段普通正文。".repeat(280);
+    let (mut app, dir) = live_doc("panda-escape", &text);
+    app.config.vim_enabled = Some(true);
+    app.vim_apply_config();
+    for mode in [PreviewMode::Preview, PreviewMode::Source] {
+        app.set_preview_mode(mode);
+        if mode == PreviewMode::Preview {
+            app.start_live_editing();
+        }
+        for _ in 0..3 {
+            app.editor.active_mut().unwrap().selection = winc_core::Selection::point(30);
+            paint(&mut app);
+            for key in notation::parse("i") {
+                assert!(app.vim_press(key));
+            }
+            app.run(winc_editor::Command::Insert("测试".into()));
+            settle(&mut app);
+            assert_eq!(app.vim_mode(), Some(Mode::Insert));
+            let block = |app: &App| {
+                app.preview
+                    .markdown
+                    .layout
+                    .as_ref()
+                    .map(|l| l.blocks[0].block.clone())
+            };
+            let prior = block(&app);
+            let t = Instant::now();
+            app.vim_escape_insert();
+            let key = t.elapsed();
+            paint_once(&mut app);
+            let frame = t.elapsed() - key;
+            assert_eq!(app.vim_mode(), Some(Mode::Normal));
+            let reused = prior
+                .zip(block(&app))
+                .map(|(a, b)| std::sync::Arc::ptr_eq(&a, &b));
+            eprintln!("{mode:?} key={key:?} frame={frame:?} reused={reused:?}");
+            if mode == PreviewMode::Preview {
+                assert_eq!(reused, Some(true));
+            }
+        }
+    }
+    drop(app);
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// 可编辑预览中全选链接的可见文字后删除，连同隐藏的 `[` 和 `](url)` 一并删掉；只选部分文字时

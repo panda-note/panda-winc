@@ -393,11 +393,11 @@ fn draw_level(
                     cell_rects.push((i, ci, cell_rect));
                     let cell_hovered = level.hover == Some(i) && level.hover_cell == Some(ci);
                     let tint = if cell_hovered {
-                        frame.rect_clipped(cell_rect, RADIUS_ROW, p.accent_fill, clip);
+                        panda::surface(frame, cell_rect, RADIUS_ROW, p.accent_fill, clip);
                         p.text_on_accent
                     } else if cell.checked {
                         let fill = p.accent.alpha(p.accent.a * 0.16);
-                        frame.rect_clipped(cell_rect, RADIUS_ROW, fill, clip);
+                        panda::surface(frame, cell_rect, RADIUS_ROW, fill, clip);
                         p.accent
                     } else {
                         p.text_muted
@@ -490,7 +490,7 @@ fn draw_level(
         if hovered {
             let band = rect.inset(ROW_INSET, 1.0);
             let fill = if danger { p.error } else { p.accent_fill };
-            frame.rect_clipped(band, RADIUS_ROW, fill, clip);
+            panda::surface(frame, band, RADIUS_ROW, fill, clip);
         }
         let (ink, dim, icon_tint) = if hovered {
             let (ink, dim) = band_ink(p);

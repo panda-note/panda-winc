@@ -473,6 +473,12 @@ pub(super) fn draw_status(app: &mut App, frame: &mut Frame<'_>) {
         draw_command_line(app, frame);
         return;
     }
+    if app.panda.is_some() {
+        app.hits.status.clear();
+        app.hits.plugin_status.clear();
+        crate::view::panda::status(app,frame);
+        return;
+    }
     // 绘制各组时同时读取 `app`，因此过渡状态先移出，绘制结束后恢复。
     let animate = app.animate_status();
     let mut motion = std::mem::take(&mut app.status.motion);

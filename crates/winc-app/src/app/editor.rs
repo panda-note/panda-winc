@@ -77,6 +77,7 @@ pub(crate) struct InputBars {
 /// 编辑区顶部输入条的当前用途。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PromptKind {
+    Panda { label: &'static str, op: &'static str, target: String },
     /// 跳转到行（`⌃G`）。
     GoTo,
     /// 十六进制视图里转到偏移（`⌃G`）。
@@ -110,7 +111,8 @@ impl PromptKind {
     pub fn takes_text(&self) -> bool {
         matches!(
             self,
-            Self::Stash
+            Self::Panda { .. }
+                | Self::Stash
                 | Self::StashFiles { .. }
                 | Self::RenameBranch { .. }
                 | Self::NewChangelist { .. }

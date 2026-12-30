@@ -103,6 +103,10 @@ impl App {
 
     /// 关闭第 `index` 个标签；有未保存的修改时先询问。
     pub(in crate::app) fn close_tab(&mut self, index: usize) {
+        if self.panda_compact() && self.editor.active == Some(index) {
+            self.request_close_window();
+            return;
+        }
         if let Some(doc) = self.editor.documents.get(index) {
             let ids = [doc.id];
             if !self.confirm_editor_terminal_tabs(&ids) {
@@ -134,6 +138,9 @@ impl App {
     ///
     /// 下次启动时恢复会话（设置中关掉了「恢复上次的会话」时除外）。
     pub(crate) fn request_quit(&mut self) {
+        if !self.panda_flush_notes() {
+            return;
+        }
         if !self.confirm_terminal_quit(CloseRequest::Quit) {
             self.request_close(CloseRequest::Quit);
         }
@@ -169,6 +176,13 @@ impl App {
     /// 处理关闭窗口：标题栏左侧的关闭按钮、`⇧⌘W`，以及没有标签时的 `⌘W`；开了关闭前确认
     /// 时先询问。
     pub(in crate::app) fn request_close_window(&mut self) {
+        if !self.panda_flush_notes() {
+            return;
+        }
+        if let Some(lib)=&mut self.panda && lib.parent.is_some() && !lib.capture && self.editor.active().is_some(){
+            lib.dock=true;
+            return;
+        }
         if self.is_settings_window() {
             self.close_settings();
             return;
@@ -185,7 +199,7 @@ impl App {
         if self.closing.confirming.is_some() {
             return true;
         }
-        if self.config.confirm_close != Some(true) || self.window.hidden {
+        if self.panda_compact() || self.config.confirm_close != Some(true) || self.window.hidden {
             return false;
         }
         let quits =
@@ -1050,7 +1064,7 @@ impl App {
                 self.remove_requested(pane, &ids);
                 // 没有打开目录的窗口关掉了最后一个标签：开了「自动关闭空窗口」时随之关闭。
                 let empty = self.editor.workspace.is_none() && self.editor.documents.is_empty();
-                if empty && self.config.close_when_empty == Some(true) {
+                if empty && (self.panda_compact() || self.config.close_when_empty == Some(true)) {
                     self.request_close_window();
                 } else if self.has_queued_page_closes() {
                     self.resume_page_close();

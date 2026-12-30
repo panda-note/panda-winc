@@ -32,6 +32,13 @@ impl App {
 ///
 /// 标签为胶囊形状，一直排到顶栏右端；右端不放按钮。
 pub(in crate::view) fn draw_top_bar(app: &mut App, frame: &mut Frame<'_>) {
+    if crate::view::panda::title(app, frame) {
+        app.hits.tabs.clear();
+        let tabs=&mut app.tabs;
+        (tabs.nav,tabs.view,tabs.new_tab,tabs.list)=(None,Rect::default(),Rect::default(),None);
+        draw_preview_button(app,frame);
+        return;
+    }
     draw_tabs(app, frame);
 }
 
@@ -650,13 +657,14 @@ fn draw_preview_button(app: &mut App, frame: &mut Frame<'_>) {
         let button = Rect::new(group.right(), group.y, width, group.h);
         icons::up_down(frame, center(button), p.text_muted, button);
     }
-    let segments = winc_layout::preview_segments(group);
+    let segments = app.preview_buttons(group);
     // 分栏按钮的图标随分栏的方向画成左右或上下两半。
     let rows = app.split_position().vertical();
     let hover = app.pointer.hover;
     // 按下底色与图标一同淡入淡出，宽度变化途中不显示随按钮移动的底色。
     frame.with_opacity(opacity, |frame| {
         for (mode, button) in [Source, Split, Preview].into_iter().zip(segments) {
+            if button.w <= 0. { continue; }
             let hovered = present && hover == Hover::Preview(mode);
             let on = current == mode;
             draw_button(frame, p, button, app.layout.top_bar, hovered, on);

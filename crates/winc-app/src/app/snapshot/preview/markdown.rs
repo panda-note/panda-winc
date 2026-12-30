@@ -365,3 +365,143 @@ fn a_wide_diagram_opens_and_zooms_in_the_full_view() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn panda_highlight_settings_repaint_cached_blocks() {
+    use winc_typeset::{Colors, Item};
+    let text = "Intro\n\n==重点==\n\n```rust\nfn main() {}\n```\n";
+    let (mut app, dir) = live_doc("panda-highlights", text);
+    app.panda = Some(Default::default());
+    let keyword = app.palette.token(winc_syntax::TokenKind::Keyword);
+    for (enabled, name) in [(true, "yellow"), (false, "mint"), (true, "rose")] {
+        app.config.markdown_syntax_highlighting = Some(enabled);
+        app.config.markdown_mark_color = Some(name.into());
+        paint(&mut app);
+        let laid = app.preview.markdown.layout.as_ref().unwrap();
+        let mark = Colors::mark_color(app.palette.dark, name);
+        let items = || laid.blocks.iter().flat_map(|b| b.block.items.iter());
+        assert!(items().any(|item| matches!(item, Item::Fill { color, .. } if *color == mark)));
+        assert_eq!(
+            items().any(|item| matches!(item, Item::Text { color, .. } if *color == keyword)),
+            enabled,
+        );
+        assert_eq!(doc_text(&app), text);
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn panda_preview_reserves_room_for_line_numbers() {
+    let (mut app, dir) = live_doc("panda-preview-gutter", &"正文\n".repeat(100));
+    app.panda = Some(Default::default());
+    app.panels.sidebar.visible = false;
+    app.config.markdown_drag = Some(false);
+    app.config.markdown_outline = Some(false);
+    app.config.line_numbers = Some(true);
+    app.config.markdown_line_numbers = Some(false);
+    for width in [480., 760.] {
+        app.frame.renderer = Some(offscreen(&app, (width, 510.), SCALE));
+        app.relayout();
+        paint(&mut app);
+        let md = &app.preview.markdown;
+        let laid = md.layout.as_ref().unwrap();
+        let numbers = app.hits.markdown_numbers;
+        assert!(numbers > 0.);
+        assert!(laid.left - numbers >= md.area.x + 4.);
+        assert!(laid.left + laid.key.width <= md.area.right() - laid.side_pad + 1.);
+    }
+    shoot_if_asked(&mut app, "panda-preview-gutter");
+    app.config.line_numbers = Some(false);
+    app.config.markdown_line_numbers = Some(true);
+    paint(&mut app);
+    assert_eq!(app.hits.markdown_numbers, 0.);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn panda_split_and_editable_preview() {
+    let (mut app, _dir) = split_markdown("# 标题\n\n正文");
+    app.panda = Some(Default::default());
+    app.panda_action("s");
+    assert_eq!(app.display_mode(), Some(PreviewMode::Source));
+    app.panda_action("v");
+    app.wait_for_markdown();
+    app.paint_now();
+    assert!(app.markdown_live());
+    let md = &app.preview.markdown;
+    let laid = md.layout.as_ref().unwrap();
+    assert_eq!(laid.pad + laid.tops[0], 6.);
+    assert!(laid.side_pad >= 20.);
+    app.panda_action("s");
+    assert_eq!(app.display_mode(), Some(PreviewMode::Split));
+}
+
+#[cfg(feature = "panda")]
+#[test]
+fn panda_switch_flushes_and_replaces_note() {
+    let dir = sample_folder("panda-single-note");
+    let first = dir.join("first.md");
+    let second = dir.join("second.md");
+    std::fs::write(&first, "").unwrap();
+    std::fs::write(&second, "second").unwrap();
+    let mut app = app_with(&first, false);
+    app.panda = Some(Default::default());
+    app.run(winc_editor::Command::Insert("立即切换".into()));
+    app.panda_note(Some(second.clone()));
+    assert_eq!(std::fs::read_to_string(&first).unwrap(), "立即切换");
+    assert_eq!(app.editor.tabs().len(), 1);
+    assert_eq!(app.editor.active().unwrap().path.as_ref(), Some(&second));
+    paint(&mut app);
+    assert!(app.hits.tabs.is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(feature = "panda")]
+#[test]
+fn panda_image_preview_roundtrip() {
+    use crate::app::preview::markdown::{ImageSlot, image_path};
+    use std::time::{Duration, Instant};
+
+    let dir = sample_folder("panda-image-preview");
+    let path = dir.join("preview.md");
+    let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="380" height="130"><rect width="380" height="130" rx="12" fill="#205648"/><circle cx="190" cy="65" r="44" fill="#96dbb7"/><path d="M168 64l16 16 30-32" fill="none" stroke="#205648" stroke-width="8"/></svg>"##;
+    std::fs::write(dir.join("sample.svg"), svg).unwrap();
+    let urls = std::env::var("PANDA_TEST_IMAGE_URLS").unwrap_or_else(|_| "sample.svg".into());
+    for url in urls.lines() {
+        let key = image_path(Some(&path), url, true).unwrap();
+        assert!(key.is_file(), "missing fixture or cached image");
+        std::fs::write(&path, format!("# 图片预览\n\n![附件]({url})\n\n正文")).unwrap();
+        let mut app = app_with(&path, false);
+        app.panda = Some(Default::default());
+        app.set_preview_mode(PreviewMode::Preview);
+        settle(&mut app);
+        let deadline = Instant::now() + Duration::from_secs(8);
+        while !matches!(
+            app.preview.markdown.images.get(&key),
+            Some(ImageSlot::Ready { .. })
+        ) {
+            app.panda_retry_images();
+            assert!(Instant::now() < deadline, "image failed to load");
+            std::thread::sleep(Duration::from_millis(25));
+            app.poll_markdown();
+            paint(&mut app);
+        }
+        for mode in [
+            PreviewMode::Source,
+            PreviewMode::Split,
+            PreviewMode::Preview,
+        ] {
+            app.set_preview_mode(mode);
+            settle(&mut app);
+            assert_eq!(app.display_mode(), Some(mode));
+            if mode != PreviewMode::Source {
+                assert!(matches!(app.preview.markdown.images.get(&key),
+                    Some(ImageSlot::Ready { width, height, .. }) if *width > 0 && *height > 0));
+            }
+        }
+        if url == "sample.svg" && std::env::var_os("WINC_SNAPSHOT_DIR").is_some() {
+            shoot(&mut app, "panda-image");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

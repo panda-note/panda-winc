@@ -23,6 +23,7 @@ enum Recipient {
     Terminal(Option<u16>),
     Dialog(Option<winc_layout::DialogPart>),
     Setting(Option<winc_layout::Setting>),
+    Todo(usize),
     Other(Focus),
 }
 
@@ -112,6 +113,7 @@ impl App {
                     .as_ref()
                     .map(|dialog| dialog.focus),
             ),
+            Focus::Setting if self.todo_open()=> Recipient::Todo(self.panda.as_ref().unwrap().composer.as_ref().unwrap().active),
             Focus::Setting => {
                 Recipient::Setting(self.settings.editing.as_ref().map(|(setting, _)| *setting))
             }

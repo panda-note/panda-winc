@@ -47,6 +47,10 @@ use winc_theme::SCROLLBAR_HIT;
 ///   [`outline::draw_sections`]）、全局搜索
 ///   面板、提交视图或插件的侧栏页面。
 pub(in crate::view) fn draw_sidebar(app: &mut App, frame: &mut Frame<'_>) {
+    if app.panda.is_some() && app.panels.sidebar.view == SidebarView::Files {
+        crate::view::panda::sidebar(app, frame);
+        return;
+    }
     panel::draw_view_tabs(app, frame);
     if app.panels.sidebar.view != SidebarView::Files {
         app.hits.plugin_sidebar.clear();

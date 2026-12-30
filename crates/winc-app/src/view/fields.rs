@@ -442,7 +442,15 @@ pub(super) fn draw_bar_field(
     placeholder: &str,
     focused: bool,
 ) -> Option<Rect> {
-    draw_single_line_field(app, frame, area, field, placeholder, focused, true)
+    draw_single_line_field(
+        app,
+        frame,
+        area,
+        field,
+        placeholder,
+        focused,
+        FieldStyle::Bar,
+    )
 }
 
 /// 绘制表单中的一个单行输入框：选区、文本、输入法组字和光标。
@@ -457,7 +465,39 @@ pub(super) fn draw_form_field(
     placeholder: &str,
     focused: bool,
 ) -> Option<Rect> {
-    draw_single_line_field(app, frame, area, field, placeholder, focused, false)
+    draw_single_line_field(
+        app,
+        frame,
+        area,
+        field,
+        placeholder,
+        focused,
+        FieldStyle::Form,
+    )
+}
+
+pub(super) fn draw_title_field(
+    app: &App,
+    frame: &mut Frame<'_>,
+    area: Rect,
+    field: &mut TextField,
+    size: f32,
+) -> Option<Rect> {
+    draw_single_line_field(
+        app,
+        frame,
+        area,
+        field,
+        "Untitled",
+        true,
+        FieldStyle::Title(size),
+    )
+}
+
+enum FieldStyle {
+    Bar,
+    Form,
+    Title(f32),
 }
 
 fn draw_single_line_field(
@@ -467,12 +507,16 @@ fn draw_single_line_field(
     field: &mut TextField,
     placeholder: &str,
     focused: bool,
-    dim_unfocused: bool,
+    style: FieldStyle,
 ) -> Option<Rect> {
     let p = &*app.palette;
-    let font = Font::ui(app.fonts.ui);
+    let dim_unfocused = matches!(style, FieldStyle::Bar);
+    let font = Font::ui(match style {
+        FieldStyle::Title(size) => size,
+        _ => app.fonts.ui,
+    });
     let put = |frame: &mut Frame<'_>, x: f32, text: &str, color: Color| {
-        ui_text(frame, app, x, area, text, color, area)
+        label(frame, app, font.size, (x, area), text, color, area)
     };
     let preedit = if focused {
         app.ime.field_preedit.as_str()
@@ -548,8 +592,8 @@ fn draw_single_line_field(
     let caret_rect = |x: f32| Rect::new(x, area.y + (area.h - 16.0) / 2.0, 2.0, 16.0);
 
     if text.is_empty() && preedit.is_empty() {
-        let shown = fit(frame, placeholder, app.fonts.ui, area.w, false);
-        ui_text(frame, app, area.x, area, &shown, p.text_dim, area);
+        let shown = fit(frame, placeholder, size, area.w, false);
+        put(frame, area.x, &shown, p.text_dim);
 
         // 没有文本时，光标绘制在占位文本左侧，不覆盖占位文本的第一个字符。
         if focused {

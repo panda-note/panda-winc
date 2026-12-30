@@ -196,7 +196,9 @@ fn trust_key(entry: &DebugEntry) -> PathBuf {
 impl App {
     /// 是否可以调试。被调试的程序在终端中运行，须启用终端模块。`debug.enabled` 没有写明时，插件或
     /// 用户的设置提供了调试适配器即可以调试。
+    #[inline(always)]
     pub(crate) fn debug_enabled(&self) -> bool {
+        if cfg!(feature="panda"){return false;}
         self.debug_enabled_with(self.contributions())
     }
 

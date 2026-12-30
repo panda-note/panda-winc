@@ -1220,7 +1220,11 @@ impl App {
             watch.pending.clear();
             return None;
         }
-        let at = now + AUTO_SAVE_DELAY;
+        let at = now + if self.panda.is_some() {
+            Duration::from_millis(250)
+        } else {
+            AUTO_SAVE_DELAY
+        };
         watch.due = Some(at);
         Some(at)
     }

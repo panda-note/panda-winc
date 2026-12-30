@@ -118,6 +118,30 @@ impl App {
             self.open_editors_divider(),
             self.outline_divider(),
         ];
+        if self.settings_page().is_some(){
+            client.push(cpui_render::Rect::new(0.,0.,140.,48.));
+        }else if self.panda.is_some() {
+            if self.panda_main() {
+                client.extend(
+                    crate::app::panda::Header::layout(l)
+                        .controls()
+                        .map(|(rect, _)| rect),
+                );
+            }
+            if self.panda.as_ref().unwrap().capture{client.push(self.panda_capture_button());}
+            if !self.panda.as_ref().unwrap().capture { client.push(self.panda_title_rect()); }
+            let width = if self.panda.as_ref().unwrap().parent.is_some() {
+                l.tabs.right()-self.panda_popup_buttons()[0].0.x
+            } else {
+                68.
+            };
+            client.push(cpui_render::Rect::new(
+                l.tabs.right() - width,
+                l.tabs.y,
+                width,
+                l.tabs.h,
+            ));
+        }
         client.extend((0..self.panels.sections.placed.len()).map(|i| self.section_divider(i)));
         // 不由应用绘制标题栏时没有窗口按钮，`window_control_areas` 返回的矩形不对应任何控件。
         if self.window.controls {
@@ -744,10 +768,11 @@ impl App {
             if x >= group.right() && self.provider_width() > 0. {
                 return Target::PreviewProviders;
             }
-            let segments = winc_layout::preview_segments(group);
+            let segments = self.preview_buttons(group);
             // 按钮之间的空隙归属于距离较近的一段，否则点击空隙时没有响应。
             let gap = |s: &cpui_render::Rect| (s.x - x).max(x - s.right()).max(0.0);
             let at = (0..3)
+                .filter(|&i| segments[i].w > 0.)
                 .min_by(|&a, &b| gap(&segments[a]).total_cmp(&gap(&segments[b])))
                 .unwrap_or(0);
             return Target::Preview([Source, Split, Preview][at]);

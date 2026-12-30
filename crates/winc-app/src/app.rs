@@ -32,6 +32,7 @@ mod status;
 pub(crate) mod terminal;
 pub(crate) mod tickets;
 pub(crate) mod vim;
+pub(crate) mod panda;
 pub(crate) mod workspace;
 
 pub use animation::Clock;
@@ -965,6 +966,7 @@ pub(crate) struct WordHighlight {
 ///
 /// 各功能的事件处理方法分布在 `app/` 的子模块中，均只读写本结构的字段。
 pub struct App {
+    pub(crate) panda: Option<panda::Library>,
     /// 本帧绘制时记录的可点击范围与位置。
     pub hits: hits::Hits,
     // 编辑器、配置和历史

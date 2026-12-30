@@ -44,6 +44,14 @@ impl App {
 
     /// 返回当前持有焦点的输入框；焦点不在输入框上时返回 `None`。
     pub(super) fn focused_field(&mut self) -> Option<&mut TextField> {
+        if self.todo_open(){
+            let form=self.panda.as_mut()?.composer.as_mut()?;
+            return Some(&mut form.fields[form.active]);
+        }
+        if self.settings_page().is_some(){
+            let page=self.panda.as_mut()?.settings_page.as_mut()?;
+            return page.active.map(|i|&mut page.fields[i]);
+        }
         match self.focus {
             Focus::Search => Some(&mut self.bars.find.input),
             Focus::Replace => Some(&mut self.bars.find.replace_input),
@@ -104,6 +112,11 @@ impl App {
         };
 
         let (changed, deferred) = field.edit(&edit);
+        if let Some(form)=self.panda.as_mut().and_then(|l|l.composer.as_mut()){
+            if changed{form.error=None;}
+            self.reset_blink(); self.request_redraw();return;
+        }
+        if self.settings_page().is_some(){self.reset_blink();self.request_redraw();return;}
         if changed {
             match self.focus {
                 Focus::Search => {

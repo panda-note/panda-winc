@@ -1,11 +1,11 @@
 //! Linux 上窗口自身的图标：X11 的停靠栏找不到桌面项 `winc.desktop` 时显示该图标。
 //!
-//! 图像取自嵌入 Windows 可执行文件的 `winc.ico` 中 256 像素的一项，与安装包中的图标一致。
+//! 图像取自嵌入 Windows 可执行文件的 `panda.ico` 中 256 像素的一项，与安装包中的图标一致。
 
 use std::sync::OnceLock;
 
-/// 应用图标 `winc.ico`：小尺寸为位图，256 像素为 PNG，前面是图像目录。
-const ICO: &[u8] = include_bytes!("../../../assets/winc.ico");
+/// 应用图标 `panda.ico`：小尺寸为位图，256 像素为 PNG，前面是图像目录。
+const ICO: &[u8] = include_bytes!("../../../assets/panda.ico");
 
 /// 返回窗口图标；图标文件损坏时返回 `None`，窗口不设图标。
 ///

@@ -225,7 +225,7 @@ impl Cx<'_, '_> {
             ascent: m.ascent,
             descent: m.descent,
         };
-        let language = winc_syntax::find("markdown");
+        let language = winc_syntax::find("markdown").filter(|_| self.colors.syntax_highlighting);
         let tokens = language.map_or_else(Vec::new, |l| winc_syntax::highlight_block(l, text));
         let (mut top, mut first_baseline) = (y, None);
         let mut start = leaf.start;
@@ -270,7 +270,7 @@ impl Cx<'_, '_> {
             ascent: m.ascent,
             descent: m.descent,
         };
-        let language = winc_syntax::find("markdown");
+        let language = winc_syntax::find("markdown").filter(|_| self.colors.syntax_highlighting);
         let tokens = language.map_or_else(Vec::new, |l| winc_syntax::highlight_block(l, line));
         let source = u32::try_from(leaf.start).unwrap_or(0);
         let piece = self.code_piece(line, source, super::code::line_tokens(&tokens, 0), row);
@@ -328,8 +328,8 @@ impl Cx<'_, '_> {
             descent: m.descent,
         };
         // 与语言按钮的标签用同一套识别（`fence`）：别名、扩展名写法的代码块同样着色。
-        let language = winc_syntax::fence(lang);
-        let markdown = winc_syntax::find("markdown");
+        let language = winc_syntax::fence(lang).filter(|_| self.colors.syntax_highlighting);
+        let markdown = winc_syntax::find("markdown").filter(|_| self.colors.syntax_highlighting);
         let line_start = block[..leaf.start].rfind('\n').map_or(0, |at| at + 1);
         let depth = quote_depth(&block[line_start..leaf.start]);
         let body = if fenced {

@@ -8,7 +8,16 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 
+[[bin]]
+name = "panda"
+path = "src/main.rs"
+
+[features]
+default = ["panda"]
+panda = ["winc-app/panda"]
+
 [dependencies]
+panda-core = { path = "../panda-core" }
 winc-app.workspace = true
 
 [lints]

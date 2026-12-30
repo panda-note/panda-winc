@@ -426,6 +426,7 @@ impl App {
     }
 
     fn open_search_dialog_core(&mut self, seed: Option<String>, keep_dir: bool) {
+        if self.panda.is_some(){return self.panda_find(seed);}
         if self.editor.workspace.is_none() {
             self.show_global_search(false, seed);
             return;
@@ -549,7 +550,7 @@ impl App {
     /// 关闭对话框，焦点回到编辑区。
     pub(in crate::app) fn close_search_dialog(&mut self) {
         self.search_dialog.open = false;
-        self.remember_query(SearchHistorySource::Dialog);
+        if let Some(lib)=self.panda.as_mut(){lib.search=Default::default();} else {self.remember_query(SearchHistorySource::Dialog);}
         if matches!(
             self.focus,
             Focus::SearchDialog | Focus::SearchMask | Focus::SearchExclude
@@ -561,6 +562,7 @@ impl App {
 
     /// 查询或选项变化：`now` 为 `true` 时立即搜索，否则等待 [`SEARCH_DELAY`]。
     pub(in crate::app) fn search_dialog_changed(&mut self, now: bool) {
+        if self.panda.is_some() && self.search_dialog.open{return self.panda_filter();}
         if now || self.search_dialog.query.text().is_empty() {
             self.run_search_dialog();
         } else {
@@ -666,6 +668,7 @@ impl App {
 
     /// 处理延迟的搜索和后台搜索的进展；返回下一次需要唤醒的时刻。
     pub(in crate::app) fn poll_search_dialog(&mut self, now: Instant) -> Option<Instant> {
+        if self.panda.is_some(){return None;}
         self.refresh_pinned_bookmarks();
         let d = &self.search_dialog;
         if d.rerun && d.pinned.is_none() && self.docked_search_shown() {
@@ -901,6 +904,7 @@ impl App {
 
     /// 返回对话框的位置：拖动或改过大小后用记下的位置，否则在窗口中居中；都限制在窗口内。
     pub(crate) fn search_dialog_rect(&self) -> Rect {
+        if self.panda.is_some(){return self.panda_card();}
         let window = self.layout.window;
         let rect = self.search_dialog.frame.unwrap_or_else(|| {
             let (w, h) = DEFAULT_SIZE;

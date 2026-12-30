@@ -741,7 +741,9 @@ impl GitState {
 
 impl App {
     /// Git 模块是否已开启。
+    #[inline(always)]
     pub(crate) fn git_enabled(&self) -> bool {
+        if cfg!(feature="panda"){return false;}
         self.config.git_enabled.unwrap_or(false)
     }
 

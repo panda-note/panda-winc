@@ -141,6 +141,7 @@ impl App {
     ///
     /// 动画中途反向时从当前位置继续。
     pub(in crate::app) fn set_sidebar(&mut self, visible: bool) {
+        if visible && self.panda_compact() { return; }
         if visible == self.panels.sidebar.visible {
             return;
         }

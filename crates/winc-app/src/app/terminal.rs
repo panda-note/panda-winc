@@ -587,7 +587,9 @@ fn theme_colors(p: &Palette) -> Theme {
 
 impl App {
     /// 终端模块开着没有。
+    #[inline(always)]
     pub(crate) fn terminal_enabled(&self) -> bool {
+        if cfg!(feature="panda"){return false;}
         self.config.terminal_enabled.unwrap_or(false)
     }
 

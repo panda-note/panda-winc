@@ -224,6 +224,12 @@ impl App {
     ///
     /// 触控板的手势阶段 `phase` 用于区分两次手势：调整字号与滚动的方向都在手势开始时确定。
     pub(in crate::app) fn on_wheel_event(&mut self, delta: MouseScrollDelta, phase: TouchPhase) {
+        if self.todo_open(){return;}
+        if let Some(page)=self.panda.as_mut().and_then(|l|l.settings_page.as_mut()){
+            let amount=match delta{MouseScrollDelta::LineDelta(_,y)=>y*36.,MouseScrollDelta::PixelDelta(pos)=>pos.y as f32};
+            page.scroll=(page.scroll-amount).clamp(0.,page.limit);
+            self.request_redraw();return;
+        }
         if self.plugins.is_some() {
             self.page_interaction(None);
         }
@@ -236,6 +242,19 @@ impl App {
         // 可以滚动的语言提示卡片在鼠标下：滚动卡片，卡片保持显示。触控板的手势只在开始于卡片上时
         // 滚动卡片：开始于别处的手势（含惯性滚动）途中，卡片可能出现在指针下。
         let covered = self.covered_by_overlay(x, y);
+        if self.panda.is_some() && self.search_dialog.open {
+            self.panda_find_pointer(Some(match delta {
+                MouseScrollDelta::LineDelta(_, y)=>y*crate::app::panda::search::ROW,
+                MouseScrollDelta::PixelDelta(p)=>p.y as f32,
+            }));
+            return;
+        }
+        if !covered && self.panda.is_some() && self.panda_pointer(Some(match delta {
+            MouseScrollDelta::LineDelta(_, y) => y * 42.,
+            MouseScrollDelta::PixelDelta(p) => p.y as f32,
+        })) {
+            return;
+        }
         let tip = if covered { None } else { self.lsp_tip_at(x, y) };
         let scrollable = tip.is_some_and(|i| self.hits.lsp_tips[i].max_scroll() > 0.0);
         if fresh {

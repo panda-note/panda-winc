@@ -27,7 +27,7 @@ pub(super) struct LayoutInput<'a> {
     pub(super) near: Near,
     /// 预览区域。
     pub(super) area: Rect,
-    /// 内容四周的留白（逻辑像素）。
+    /// 内容上下的留白（逻辑像素）。
     pub(super) pad: f32,
     /// 刚读好的图片。
     pub(super) loaded: Vec<std::path::PathBuf>,
@@ -75,7 +75,7 @@ pub(super) fn resolve_layout(
     let unchanged = |laid: &Laid| {
         laid.key == key
             && laid.source == source
-            && laid.live.as_ref() == live_key
+            && laid.matches_live(live_key)
             && loaded.is_empty()
             && toggled.is_none()
             && !refold
@@ -97,13 +97,13 @@ pub(super) fn resolve_layout(
             let hscroll = old.as_ref().map(|l| l.hscroll.clone()).unwrap_or_default();
             let followed = old
                 .as_ref()
-                .filter(|l| l.source == source && l.live.as_ref() == live_key)
+                .filter(|l| l.source == source && l.matches_live(live_key))
                 .and_then(|l| l.followed);
             // 继续上一帧未完成的排版：排版条件和文字都未变，选区、查找结果和光标位置保留。
             let resumed = old.as_ref().is_some_and(|l| {
                 l.key == key
                     && l.source == source
-                    && l.live.as_ref() == live_key
+                    && l.matches_live(live_key)
                     && loaded.is_empty()
                     && toggled.is_none()
                     && !refold

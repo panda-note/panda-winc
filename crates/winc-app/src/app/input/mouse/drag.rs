@@ -49,6 +49,11 @@ impl App {
             self.overlays.tooltip.lsp_dismissed = false;
         }
         let (old_x, old_y) = self.pointer.mouse;
+        if self.panda_main()
+            && self.panda_header_target(old_x, old_y) != self.panda_header_target(x, y)
+        {
+            self.request_redraw();
+        }
         // 追溯卡片中的「查看提交」同样如此。
         if let Some(card) = self.hits.blame_card
             && card.open.contains(old_x, old_y) != card.open.contains(x, y)

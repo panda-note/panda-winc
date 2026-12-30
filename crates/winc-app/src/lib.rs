@@ -37,7 +37,14 @@ mod release_notes;
 mod shell_command;
 mod shell_integration;
 mod system;
+#[cfg(not(feature = "panda"))]
 mod telemetry;
+#[cfg(feature = "panda")]
+mod telemetry {
+    pub(crate) fn note_process_start() {}
+    pub(crate) fn start(_: Option<bool>, _: Option<&std::path::Path>) {}
+    pub(crate) fn set_enabled(_: bool) {}
+}
 #[cfg(all(unix, not(target_os = "macos")))]
 mod trash;
 #[cfg(not(target_os = "macos"))]
@@ -74,6 +81,7 @@ use winc::{Envelope, Winc};
 pub fn run() {
     telemetry::note_process_start();
     // 作为 `git`、`ssh` 的 askpass 程序启动时不创建窗口。
+    #[cfg(not(feature = "panda"))]
     if let Some(code) = askpass::helper() {
         std::process::exit(code);
     }
@@ -106,6 +114,7 @@ pub fn run() {
     // 环境变量选择语言。
     winc_i18n::set_locale(winc_i18n::Locale::terminal());
     // `winc plugin` 子命令同样不需要窗口，结果输出后以子命令的退出码结束进程。
+    #[cfg(not(feature = "panda"))]
     if let Some(command) = cli::plugin::parse(std::env::args_os().skip(1)) {
         let code = match command {
             Ok(command) => {
@@ -149,10 +158,34 @@ pub fn run() {
     let system = winc_i18n::Locale::system();
     winc_i18n::set_locale(system);
     let config_path = winc_config::config_path();
-    let (config, mut problems, source) = config_path
+    let (mut config, mut problems, source) = config_path
         .as_deref()
         .map(Config::load_with_source)
         .unwrap_or_default();
+    if cfg!(feature = "panda") || std::env::var_os("PANDA_HOME").is_some() {
+        config.light_theme.get_or_insert_with(||"panda-bamboo".into());
+        config.dark_theme.get_or_insert_with(||"panda-bamboo-dark".into());
+        config.terminal_enabled = Some(false);
+        config.terminal_restore_session = Some(false);
+        config.git_enabled = Some(false);
+        config.tree_show_git_status = Some(false);
+        config.lsp_enabled = Some(false);
+        config.debug_enabled = Some(false);
+        config.plugins_enabled = Some(false);
+        config.plugins_check_updates = Some(false);
+        config.remote_enabled = Some(false);
+        config.update_auto_check = Some(false);
+        config.telemetry_enabled = Some(false);
+        config.minimap = Some(false);
+        config.word_wrap.get_or_insert(true);
+        config.vim_enabled.get_or_insert(true);
+        config.vim_handle_keys = vec![
+            ("ctrl+c".into(), false),
+            ("ctrl+v".into(), false),
+            ("ctrl+z".into(), false),
+        ];
+        config.auto_save = Some(winc_config::AutoSave::AfterDelay);
+    }
     // 在初始化 NSApplication 之前把界面语言同步到 AppleLanguages，使系统面板、菜单与 Sparkle 一致；
     // 须在确定界面语言之前，跟随系统时系统语言不再含上次写入的值。
     #[cfg(target_os = "macos")]
@@ -196,6 +229,9 @@ pub fn run() {
         .unwrap_or_default();
     // 记下的显示方式要在打开任何文件之前设好。
     editor.preview_defaults = app::preview::images::preview_defaults(&state);
+    if std::env::var_os("PANDA_HOME").is_some(){
+        editor.preview_defaults[winc_editor::PreviewKind::Markdown as usize]=winc_editor::PreviewMode::Preview;
+    }
 
     // 未保存内容的备份目录位于状态文件所在目录下；测量时不读也不写。
     let backup_root = state_path
@@ -447,6 +483,10 @@ pub fn run() {
         }
     };
     let mut app = App::new(editor, proxy, bench, config, fonts, themes);
+    // A startup flag belongs to the initial window, never to a document handoff.
+    if std::env::var_os("PANDA_SETTINGS").is_some() && app.panda.is_some() {
+        app.open_panda_settings("i");
+    }
     // 第一个窗口出示启动本进程时给出的激活令牌，合成器随之结束启动通知。
     app.set_activation(tokens.for_window(is_wayland(&event_loop)));
     app.watch_git_output();

@@ -37,7 +37,7 @@ impl Cx<'_, '_> {
         let room = (width - pad * 2.0 - gutter).max(size);
         let code_x = x + pad + gutter;
         // 与语言按钮的标签用同一套识别（`fence`）：别名、扩展名写法的代码块同样着色。
-        let language = winc_syntax::fence(lang);
+        let language = winc_syntax::fence(lang).filter(|_| self.colors.syntax_highlighting);
         let tokens = language.map_or_else(Vec::new, |l| winc_syntax::highlight_block(l, text));
         // 背景先占位，最后填入最终高度；这样背景和行号都位于可滚动区间之前，保持固定。
         let bg_at = out.len();

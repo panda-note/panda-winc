@@ -55,6 +55,11 @@ impl App {
         }
 
         match menu.target {
+            MenuTarget::Panda(rows) => {
+                if let MenuCommand::PageOption(i) = command && let Some(row) = rows.get(i) {
+                    self.panda_choose(row.action.clone());
+                }
+            }
             MenuTarget::PageCopy(doc, field) => {
                 if command == MenuCommand::Copy
                     && self.page_visible(doc)

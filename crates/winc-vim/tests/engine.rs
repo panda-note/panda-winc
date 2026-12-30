@@ -45,6 +45,16 @@ impl Session {
 }
 
 #[test]
+fn panda_chinese_word_motion() {
+    let mut s = Session::new("南京市长江大桥 abc");
+    assert_eq!(s.keys("w").caret(), (0, 3));
+    assert_eq!(s.keys("w").caret(), (0, 8));
+    assert_eq!(s.keys("2b").caret(), (0, 0));
+    assert_eq!(s.keys("W").caret(), (0, 8));
+    assert_eq!(s.keys("0dw").text(), "长江大桥 abc");
+}
+
+#[test]
 fn moving_the_caret_while_inserting_starts_a_new_unit_and_a_new_record() {
     let mut s = Session::new("....");
     s.keys("iab");

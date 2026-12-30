@@ -845,7 +845,10 @@ impl App {
             md.checked = Some(revision);
             return true;
         }
-        if md.cost.is_none_or(|c| c > INLINE_PARSE) {
+        // A blank Panda note has no previous parse time. Its first frame
+        // needs a layout for the caret and the IME candidate window.
+        let blank_note = self.panda.is_some() && rope.len_bytes() == 0;
+        if !blank_note && md.cost.is_none_or(|c| c > INLINE_PARSE) {
             return false;
         }
         let started = std::time::Instant::now();
@@ -1105,6 +1108,9 @@ impl App {
 
     /// Markdown 预览是否显示行号（`markdown.lineNumbers`，默认为是）。
     pub(crate) fn markdown_line_numbers_on(&self) -> bool {
+        if self.panda.is_some() {
+            return self.line_numbers_shown();
+        }
         self.config.markdown_line_numbers != Some(false)
     }
 

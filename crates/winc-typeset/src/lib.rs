@@ -604,6 +604,10 @@ impl Item {
 /// 16%/8%/4%/2.5%。
 #[derive(Clone, Copy)]
 pub struct Colors {
+    /// 是否为源码和代码块着色。
+    pub syntax_highlighting: bool,
+    /// 行内荧光笔的默认底色。
+    pub mark: Color,
     /// 正文和标题的颜色。
     pub text: Color,
     /// 次要颜色，六级标题、引用正文、提示块的说明用。
@@ -629,6 +633,8 @@ impl Colors {
     /// 深色、浅色主题各取一组不透明度。
     pub fn new(text: Color, muted: Color, accent: Color, dark: bool) -> Colors {
         Colors {
+            syntax_highlighting: true,
+            mark: Self::mark_color(dark, "yellow"),
             text,
             muted,
             link: accent,
@@ -639,6 +645,17 @@ impl Colors {
             table_frame: text.alpha(if dark { 0.14 } else { 0.11 }),
             table_line: text.alpha(if dark { 0.09 } else { 0.07 }),
         }
+    }
+
+    /// 在明暗主题下均保留正文对比度。
+    pub fn mark_color(dark: bool, name: &str) -> Color {
+        let (light, night) = match name {
+            "mint" => (0xc5f3d8, 0x22b77c),
+            "blue" => (0xcde6ff, 0x4197f3),
+            "rose" => (0xffd9e4, 0xe56d98),
+            _ => (0xfff8c5, 0xbb8009),
+        };
+        if dark { Color::hex(night).alpha(0.3) } else { Color::hex(light) }
     }
 
     /// 提示块（`[!NOTE]` 这类）的竖条和标题颜色，按种类区分。

@@ -29,6 +29,32 @@ impl App {
         }
         let mut menu_paths = Vec::new();
         let entries = match &target {
+            MenuTarget::Panda(rows) => {
+                let mut entries=Vec::new();
+                for (i,row) in rows.iter().enumerate(){
+                    let entry=MenuEntry::Item(MenuCommand::PageOption(i),true);
+                    if row.section.is_empty(){entries.push(entry);}
+                    else if let Some(MenuEntry::Submenu(name,items))=entries.last_mut() && name==row.section{items.push(entry);}
+                    else{entries.push(MenuEntry::Submenu(row.section.to_owned(),vec![entry]));}
+                }
+                entries
+            },
+            MenuTarget::Tree(_) if self.panda.is_some() => return,
+            MenuTarget::Editor(id) if self.panda.is_some() => {
+                let Some(doc) = self.editor.document(*id) else {
+                    return;
+                };
+                let selected = !doc.selection.is_empty();
+                let editable = doc.readonly_reason().is_none();
+                vec![
+                    MenuEntry::Item(MenuCommand::Cut, selected && editable),
+                    MenuEntry::Item(MenuCommand::Copy, selected),
+                    MenuEntry::Item(MenuCommand::Paste, editable),
+                    MenuEntry::Item(MenuCommand::PastePlain, editable),
+                    MenuEntry::Separator,
+                    MenuEntry::Item(MenuCommand::SelectAll, true),
+                ]
+            }
             MenuTarget::PageCopy(..) => vec![MenuEntry::Item(MenuCommand::Copy, true)],
             MenuTarget::PageImage(..) => vec![MenuEntry::Item(MenuCommand::CopyImage, true)],
             MenuTarget::PreviewProviders(_, options, _) => targets::page_options(options.len()),

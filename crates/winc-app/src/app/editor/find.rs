@@ -950,6 +950,7 @@ impl App {
         let input = field.text().to_owned();
         self.set_focus(Focus::Editor);
         match std::mem::replace(&mut self.bars.prompt_kind, PromptKind::GoTo) {
+            PromptKind::Panda { op, target, .. } => self.panda_submit(op, &target, input.trim()),
             PromptKind::GoTo => self.goto_line(&input),
             PromptKind::GoToOffset => self.go_to_offset(&input),
             PromptKind::Stash => self.git_stash(&input),

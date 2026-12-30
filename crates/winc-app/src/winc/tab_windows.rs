@@ -12,6 +12,64 @@ pub struct MovingTab {
 }
 
 impl Winc {
+    // Only one editor owns a detached note. Dock the same document to keep undo history.
+    pub(super) fn settle_panda_popups(&mut self) {
+        let popups: Vec<_> = self
+            .windows
+            .iter()
+            .filter_map(|slot| {
+                let lib = slot.app.panda.as_ref()?;
+                if lib.capture || slot.app.window.hidden {
+                    return None;
+                }
+                let parent = lib.parent?;
+                let doc = slot.app.editor.active()?;
+                Some((slot.key, parent, doc.id, doc.path.clone()?, lib.dock))
+            })
+            .collect();
+        for slot in &mut self.windows {
+            let Some(lib) = &mut slot.app.panda else {
+                continue;
+            };
+            if lib.parent.is_some() {
+                continue;
+            }
+            let current = popups
+                .iter()
+                .find(|(_, parent, _, _, _)| *parent == slot.key)
+                .map(|(child, _, _, path, _)| (*child, path.clone()));
+            if lib.floating != current {
+                lib.floating = current;
+                slot.app.request_redraw();
+            }
+        }
+        for (child, parent, id, path, dock) in popups {
+            let Some(main) = self.by_key(parent) else {
+                continue;
+            };
+            if main.window.hidden
+                || main.editor.active().is_some()
+                || main.panda.as_ref().is_some_and(|l| l.todos)
+            {
+                if let Some(app) = self.by_key(child) {
+                    app.panda_finish_popup();
+                }
+            } else if dock {
+                if let Some(lib) = &mut main.panda {
+                    lib.settings_page = None;
+                }
+                self.move_tabs(
+                    child,
+                    parent,
+                    vec![MovingTab {
+                        id,
+                        path: Some(path),
+                        real: None,
+                    }],
+                );
+            }
+        }
+    }
     pub(super) fn move_to_new_window(
         &mut self,
         event_loop: &ActiveEventLoop,
@@ -37,6 +95,11 @@ impl Winc {
             .or(fallback);
         if let Some(app) = key.and_then(|key| self.by_key(key)) {
             app.adopt_documents(documents.take());
+            if let Some(from) = fallback
+                && Some(from) != key
+            {
+                app.panda_popup(from);
+            }
         }
     }
 
@@ -103,6 +166,19 @@ impl Winc {
         let documents = source.app.take_tabs_for(to, &target.app.editor, tabs);
         if !documents.is_empty() {
             target.app.adopt_documents(documents);
+            if source
+                .app
+                .panda
+                .as_ref()
+                .is_some_and(|lib| lib.parent.is_some())
+                && source.app.editor.active().is_none()
+            {
+                source.app.panda_finish_popup();
+                if let Some(lib) = &mut target.app.panda {
+                    lib.floating = None;
+                }
+                target.app.request_redraw();
+            }
             target.app.raise();
             self.activate(to);
         }

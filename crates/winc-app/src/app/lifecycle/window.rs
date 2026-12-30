@@ -90,7 +90,7 @@ impl App {
     /// 一次。
     pub(in crate::app) fn set_window_title(&self, title: &str) {
         if let Some(window) = &self.window.handle {
-            window.set_title(title);
+            window.set_title(if self.panda.is_some() {"Panda Note"} else {title});
         }
         self.place_traffic_lights();
     }
@@ -944,7 +944,7 @@ pub struct WindowState {
     #[cfg(windows)]
     pub(in crate::app) fullscreen_was_maximized: bool,
     /// 窗口是否置顶（见 `App::toggle_always_on_top`）。
-    always_on_top: bool,
+    pub(crate) always_on_top: bool,
     /// 系统窗口四角的圆角半径（系统逻辑像素，不含界面缩放；顺序为左上、右上、右下、左下）。
     ///
     /// 由 `App::sync_window_corners` 更新；没有圆角或无法读取时为 0。

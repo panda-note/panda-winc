@@ -7,6 +7,8 @@ mod custom;
 mod kinds;
 mod list;
 mod palettes;
+mod panda;
+pub use panda::panda_mode_colors;
 mod veil;
 pub mod vscode;
 mod winc;

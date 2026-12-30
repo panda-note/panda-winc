@@ -917,6 +917,10 @@ impl App {
         }
         let row = hovered.map(|r| &popup.levels[level].rows[r]);
         let outcome = match key {
+            Key::Named(NamedKey::Tab) => {
+                popup.step(!mods.shift_key());
+                Outcome::Redraw
+            }
             Key::Named(NamedKey::ArrowDown) => {
                 popup.step(true);
                 Outcome::Redraw

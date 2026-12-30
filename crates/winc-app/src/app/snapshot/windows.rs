@@ -24,6 +24,186 @@ fn two_windows(
 }
 
 #[test]
+fn panda_popup_close_and_empty_start() {
+    use crate::app::panda::Library;
+    let root = sample_folder("panda-empty-start");
+    std::fs::write(root.join("index.tsv"), "B\tinbox\t\tInbox\n").unwrap();
+    let mut winc = Winc::new(None, None);
+    let parent = winc.add_detached(blank_app(false));
+    let app = winc.app(parent);
+    app.panda = Library::from_home(root.clone());
+    app.state.setup_pending = true;
+    app.relayout();
+    paint(app);
+    assert!(!app.setup_shown());
+    assert!(app.hits.start.is_empty());
+    if std::env::var_os("WINC_SNAPSHOT_DIR").is_some() {
+        shoot(app, "panda-empty");
+    }
+    let note = root.join("Notes").join("test.md");
+    std::fs::write(
+        &note,
+        "今天整理了两篇笔记。\n\n- Review project notes\n- Plan tomorrow",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("index.tsv"),
+        "B\tinbox\t\tInbox\nN\ttest.md\tinbox\tDaily journal\t\t0\t\n",
+    )
+    .unwrap();
+    for close_tab in [true, false] {
+        let popup = winc.add_detached(app_with(&note, false));
+        let app = winc.app(popup);
+        app.panda = Library::from_home(root.clone());
+        app.state.setup_pending = true;
+        app.apply_theme(winc_config::ThemeChoice::Light);
+        app.frame.renderer = Some(offscreen(app, (600., 480.), SCALE));
+        app.open_panda_settings("i");
+        assert!(app.settings_page().is_some());
+        app.panda_popup(parent);
+        app.panda_action(",");
+        assert!(app.settings_page().is_none());
+        app.relayout();
+        paint(app);
+        assert!(app.panda_compact());
+        assert_eq!(app.layout.sidebar_button.w, 0.);
+        assert!(!app.panels.sidebar.visible);
+        if std::env::var_os("WINC_SNAPSHOT_DIR").is_some() {
+            shoot(app, "panda-popup");
+        }
+        if close_tab {
+            app.close_tab(app.editor.active.unwrap());
+        } else {
+            app.request_close_window();
+        }
+        winc.settle_for_test();
+        assert_eq!(winc.keys(), [parent]);
+        let main = winc.app(parent);
+        assert!(!main.setup_shown());
+        assert_eq!(
+            main.editor.active().and_then(|d| d.path.as_ref()),
+            Some(&note)
+        );
+        assert!(main.panda.as_ref().unwrap().floating.is_none());
+        let id = main.editor.active().unwrap().id;
+        main.take_tabs(&[id], false);
+    }
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[cfg(windows)]
+#[test]
+fn panda_settings_from_file_menu() {
+    use crate::app::{MenuCommand, panda::Library};
+    let root = sample_folder("panda-settings-menu");
+    std::fs::write(root.join("index.tsv"), "B\tinbox\t\tInbox\n").unwrap();
+    let mut app = blank_app(false);
+    let config_path = root.join("config.json");
+    app.store.config_path = Some(config_path.clone());
+    app.store.saved_config = app.config.clone();
+    app.panda = Library::from_home(root.clone());
+    app.apply_theme(winc_config::ThemeChoice::Light);
+    assert_eq!(app.palette.accent, cpui_render::Color::hex(0x216650));
+    app.relayout();
+    paint(&mut app);
+    let menu = crate::app::panda::Header::layout(&app.layout).menu;
+    click(&mut app, (menu.x + 10., menu.y + 10.));
+    assert!(app.popup().is_some());
+    app.run_menu_command(MenuCommand::PageOption(9));
+    use crate::app::panda::settings::Action::*;
+    let press = |app: &mut App, a| {
+        paint(app);
+        let r = app
+            .settings_page()
+            .unwrap()
+            .hits
+            .iter()
+            .find(|(_, action)| *action == a)
+            .unwrap()
+            .0;
+        click(app, (r.x + r.w / 2., r.y + r.h / 2.));
+    };
+    assert_eq!(app.settings_page().unwrap().tab, 1);
+    if std::env::var_os("WINC_SNAPSHOT_DIR").is_some() {
+        shoot(&mut app, "panda-settings");
+    }
+    let light = app
+        .appearance
+        .themes
+        .index_of(false, "panda-one-light")
+        .unwrap();
+    press(&mut app, Theme(light));
+    assert_eq!(app.theme_slot(false), light);
+    press(&mut app, Mode(2));
+    assert_eq!(app.palette.accent, cpui_render::Color::hex(0x91CEAC));
+    if std::env::var_os("WINC_SNAPSHOT_DIR").is_some() {
+        shoot(&mut app, "panda-settings-dark");
+    }
+    press(&mut app, Mode(1));
+    assert_eq!(app.theme_slot(false), light);
+    let bamboo = app
+        .appearance
+        .themes
+        .index_of(false, "panda-bamboo")
+        .unwrap();
+    press(&mut app, Theme(bamboo));
+    press(&mut app, Split);
+    assert!(root.join("show-split").exists());
+    use crate::app::panda::settings::Scale;
+    let (ui, editor, preview) = (app.fonts.ui, app.fonts.code, Scale::Preview.value(&app));
+    press(&mut app, Adjust(Scale::Interface, 1));
+    assert_eq!(app.fonts.ui, ui + 1.);
+    assert_eq!(app.fonts.code, editor);
+    press(&mut app, Tab(2));
+    assert_eq!(app.settings_page().unwrap().tab, 2);
+    press(&mut app, Adjust(Scale::Editor, 1));
+    assert_eq!(app.fonts.code, editor + 1.);
+    assert_eq!(Scale::Preview.value(&app), preview);
+    shoot_if_asked(&mut app, "panda-settings-editor");
+    press(&mut app, Tab(3));
+    press(&mut app, Adjust(Scale::Preview, 1));
+    assert_eq!(app.fonts.code, editor + 1.);
+    assert_eq!(Scale::Preview.value(&app), preview + 1.);
+    press(&mut app, Syntax);
+    press(&mut app, Mark(1));
+    press(&mut app, ReadingWidth(winc_config::TextWidth::Wide));
+    shoot_if_asked(&mut app, "panda-settings-markdown");
+    let (saved, errors) = winc_config::Config::parse(&std::fs::read_to_string(&config_path).unwrap());
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!(saved.ui_size, Some(ui + 1.));
+    assert_eq!(saved.editor_size, Some(editor + 1.));
+    assert_eq!(saved.markdown_size, Some(preview + 1.));
+    assert_eq!(saved.markdown_mark_color.as_deref(), Some("mint"));
+    assert_eq!(saved.markdown_syntax_highlighting, Some(false));
+    assert_eq!(saved.markdown_text_width, Some(winc_config::TextWidth::Wide));
+    press(&mut app, Adjust(Scale::Preview, 0));
+    assert_eq!(app.config.markdown_size, None);
+    press(&mut app, Back);
+    assert!(app.settings_page().is_none());
+    app.panda_action("i");
+    app.panda
+        .as_mut()
+        .unwrap()
+        .settings_page
+        .as_mut()
+        .unwrap()
+        .instances
+        .clear();
+    press(&mut app, Add);
+    app.on_ime(winit::event::Ime::Commit("个人笔记".into()));
+    assert_eq!(app.settings_page().unwrap().fields[0].text(), "个人笔记");
+    assert!(app.settings_page().unwrap().fields[3].is_masked());
+    press(&mut app, Field(1));
+    if std::env::var_os("WINC_SNAPSHOT_DIR").is_some() {
+        shoot(&mut app, "panda-instance");
+    }
+    press(&mut app, Cancel);
+    press(&mut app, Back);
+    assert!(app.settings_page().is_none());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn closing_a_window_without_a_folder_asks_about_unsaved_files() {
     let (mut winc, a, b, dir) = two_windows("windows-close-untitled");
     let root = super::workspace::session::backup_root("windows-close-untitled");

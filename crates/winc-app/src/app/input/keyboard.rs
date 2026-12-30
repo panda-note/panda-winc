@@ -135,6 +135,26 @@ impl App {
         self.dismiss_hover_card();
 
         let base = self.key_base(event);
+        if self.todo_open(){
+            if !self.todo_key(&event.logical_key,cmd){self.on_key_field(event,&base,cmd);}
+            return;
+        }
+        if let Some(page)=self.settings_page(){
+            use crate::app::panda::settings::Action;
+            if !self.ime.field_preedit.is_empty() { return; }
+            match event.logical_key{
+                Key::Named(NamedKey::Escape)=>self.settings_action(Action::Back),
+                Key::Named(NamedKey::Enter)=>self.settings_action(Action::Submit),
+                Key::Named(NamedKey::Tab) if page.adding||page.renaming.is_some()=>{
+                    let n=if page.adding{5}else{1};
+                    let i=page.active.unwrap_or(n-1);
+                    self.settings_action(Action::Field((i+if self.pointer.modifiers.shift_key(){n-1}else{1})%n));
+                }
+                _ if page.active.is_some()=>self.on_key_field(event,&base,cmd),
+                _=>{}
+            }
+            return;
+        }
         let stroke = self.stroke_of(
             &event.logical_key,
             &base,
@@ -206,6 +226,33 @@ impl App {
         }
 
         // 全屏查看图时，关闭、缩放等按键先交给查看器处理。
+        if (self.panda_title_active() || (self.panda.is_some() && self.search_dialog.open)) && !self.ime.field_preedit.is_empty() && matches!(event.logical_key, Key::Named(NamedKey::Enter | NamedKey::Escape | NamedKey::Tab | NamedKey::ArrowDown | NamedKey::ArrowUp)) {
+            return;
+        }
+        if self.panda.is_some() && self.search_dialog.open {
+            if !self.panda_find_key(&event.logical_key){self.on_key_field(event,&base,cmd);}
+            return;
+        }
+        if self.panda_title_active(){
+            self.on_key_prompt(event,&base,cmd);
+            return;
+        }
+        if let Some(lib)=self.panda.as_ref() && cmd && !self.pointer.modifiers.alt_key() && self.ime.preedit.is_empty() && self.ime.field_preedit.is_empty(){
+            let shift=self.pointer.modifiers.shift_key();
+            let key=match (&event.logical_key,shift,base.as_str()){
+                (Key::Named(NamedKey::Enter),false,_) if lib.capture=>Some("w"),
+                (_,false,",") if lib.parent.is_none()=>Some(","),
+                (_,true,"t") if lib.parent.is_some()=>Some("k"),
+                (_,true,"o") if !lib.capture=>Some("o"),
+                (_,true,"p") if lib.parent.is_none()=>Some("p"),
+                (_,true,"j") if lib.parent.is_none()=>Some("j"),
+                (_,false,"n") if lib.parent.is_none()=>Some("n"),
+                (_,true,"n") if lib.parent.is_none()=>Some("a"),
+                (Key::Named(NamedKey::Space),true,_) if lib.parent.is_none()=>Some("c"),
+                _=>None,
+            };
+            if let Some(key)=key{if !event.repeat{self.panda_action(key);}return;}
+        }
         if self.diagram_view_key(&event.logical_key, &base, cmd) {
             return;
         }
@@ -230,6 +277,13 @@ impl App {
             && !self.bars.find.open
             && self.cancel_references()
         {
+            return;
+        }
+        if self.panda_key(
+            &base,
+            event.logical_key == Key::Named(NamedKey::Space) || base == " ",
+            event.repeat,
+        ) {
             return;
         }
         self.code_editor_key(&event.logical_key, event.physical_key, altgr);
@@ -818,6 +872,10 @@ impl App {
                 let page = self.search_dialog_page();
                 self.search_dialog_select(selected.saturating_sub(page));
             }
+            Key::Named(NamedKey::Tab) if self.panda.is_some() => {
+                let next=if self.pointer.modifiers.shift_key(){selected.saturating_sub(1)}else{selected+1};
+                self.search_dialog_select(next);
+            }
             // `Tab` 在查询、文件掩码和「排除」之间依次切换，`⇧Tab` 反向。隐藏时先显示出来。
             Key::Named(NamedKey::Tab) => {
                 if !self.search_dialog.open {
@@ -1006,6 +1064,7 @@ impl App {
                 }
             }
             Key::Named(NamedKey::Enter) => self.submit_prompt(),
+            Key::Named(NamedKey::Tab) if self.panda_title_active() => self.submit_prompt(),
             Key::Named(NamedKey::Tab) if name_input => self.set_focus(Focus::Tree),
             _ => self.on_key_field(event, base, cmd),
         }

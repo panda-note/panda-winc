@@ -1209,6 +1209,7 @@ pub use budget::{parse_bounded_at, storage};
 mod shrink;
 mod source;
 pub mod syntax;
+pub mod lint;
 mod table_math;
 mod toc;
 pub(crate) use html::named_entity;

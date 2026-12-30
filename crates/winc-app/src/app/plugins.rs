@@ -12,6 +12,7 @@ use winc_i18n::t;
 use super::input::context_menu::{MenuTarget, menu_below};
 use super::*;
 
+#[cfg(not(feature="panda"))]
 mod authoring;
 pub(crate) mod background;
 mod binaries;
@@ -78,7 +79,13 @@ mod syntax;
 mod updates;
 mod user_snippets;
 
+#[cfg(feature="panda")]
+pub(in crate::app) fn check_manifest(_: &str) -> Vec<winc_config::plugin::authoring::Problem> {
+    Vec::new()
+}
+#[cfg(not(feature="panda"))]
 pub(in crate::app) use authoring::check_manifest;
+#[cfg(not(feature="panda"))]
 pub(crate) use authoring::run_command;
 pub(in crate::app) use candidates::CandidateMatches;
 #[cfg(test)]
@@ -690,7 +697,9 @@ fn status(
 
 impl App {
     /// 插件模块是否开启。
+    #[inline(always)]
     pub(crate) fn plugins_enabled(&self) -> bool {
+        if cfg!(feature="panda"){return false;}
         self.config.plugins_enabled == Some(true)
     }
 

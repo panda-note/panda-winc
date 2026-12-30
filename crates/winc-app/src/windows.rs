@@ -63,9 +63,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 /// 本应用在 Windows 任务栏与快捷方式中使用的显式应用用户模型标识（AppUserModelID）。
 ///
-/// 显式声明后，无论从 Scoop 联接目录（`current\winc.exe`）、版本目录、文件关联还是右键菜单启动，
+/// 显式声明后，无论从 Scoop 联接目录（`current\panda.exe`）、版本目录、文件关联还是右键菜单启动，
 /// 任务栏都会把运行中的窗口归并到同一个固定图标下，而不会按进程路径拆出第二个图标。
-pub const APP_USER_MODEL_ID: &str = "DEEIX.Winc";
+pub const APP_USER_MODEL_ID: &str = "PandaNote.Desktop";
 
 /// 返回目录 `dir` 的散列（64 位 FNV-1a），不区分大小写：Windows 上路径不区分大小写。
 ///

@@ -358,7 +358,9 @@ impl Manager {
 impl App {
     /// 语言服务器是否可用。`lsp.enabled` 没有写明时，插件或用户的设置提供了服务器即可用。不可用时
     /// 不查找服务器，也不给出启用提示和状态栏项。
+    #[inline(always)]
     pub(crate) fn lsp_enabled(&self) -> bool {
+        if cfg!(feature="panda"){return false;}
         self.lsp_enabled_with(self.contributions())
     }
 

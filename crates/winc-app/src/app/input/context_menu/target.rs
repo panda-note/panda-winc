@@ -5,6 +5,7 @@ use super::*;
 /// 菜单所作用的目标：右键点击的位置，或弹出菜单的按钮。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MenuTarget {
+    Panda(std::sync::Arc<[crate::app::panda::Choice]>),
     /// 菜单打开时的文档、预览提供者和选中项。
     PreviewProviders(
         DocumentId,

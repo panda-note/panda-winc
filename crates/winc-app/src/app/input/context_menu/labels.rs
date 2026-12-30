@@ -28,6 +28,7 @@ impl App {
             MenuCommand::PageOption(i) => {
                 let target = self.overlays.context_menu.as_ref().map(|menu| &menu.target);
                 match target {
+                    Some(MenuTarget::Panda(rows)) => MenuLabel::plain(rows.get(i).map_or("", |row| row.label.as_str())),
                     Some(MenuTarget::PreviewProviders(_, options, _)) => {
                         MenuLabel::plain(options.get(i).map_or("", |(_, s)| s.as_str()))
                     }

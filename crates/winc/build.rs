@@ -1,4 +1,4 @@
-//! 构建脚本：把应用图标和版本信息嵌入 Windows 的 `winc.exe`，文件管理器、右键「打开方式」、
+//! 构建脚本：把应用图标和版本信息嵌入 Windows 的 `panda.exe`，文件管理器、右键「打开方式」、
 //! 文件关联和任务栏都从这里读取图标与应用名称。
 
 #[path = "build_icon.rs"]
@@ -10,7 +10,7 @@ use std::path::Path;
 /// 图标组的资源编号，运行时按此编号加载窗口图标（见 `App::resumed`）。
 const ICON_GROUP: u16 = 1;
 /// 应用图标的路径，相对于本 crate 的目录。
-const ICO: &str = "../winc-app/assets/winc.ico";
+const ICO: &str = "../winc-app/assets/panda.ico";
 /// 产品版本号文件的路径，相对于本 crate 的目录。
 const VERSION: &str = "../../VERSION";
 
@@ -31,5 +31,5 @@ fn main() {
         build_icon::app_resources(&ico, ICON_GROUP, version.trim()).expect("生成 Windows 资源");
     let out = Path::new(&var("OUT_DIR").expect("Cargo 总是设置 OUT_DIR")).join("winc.res");
     std::fs::write(&out, res).expect("写入资源文件");
-    println!("cargo:rustc-link-arg-bin=winc={}", out.display());
+    println!("cargo:rustc-link-arg-bin=panda={}", out.display());
 }

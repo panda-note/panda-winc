@@ -13,9 +13,47 @@ impl App {
 
     fn place_cursor_icon(&mut self) {
         let (x, y) = self.pointer.mouse;
+        if self.todo_open(){
+            let r=self.todo_layout();
+            self.set_cursor_icon(if r.input.iter().any(|b|b.contains(x,y)){CursorIcon::Text}
+                else if r.create.contains(x,y)||r.cancel.contains(x,y){CursorIcon::Pointer}else{CursorIcon::Default});
+            return;
+        }
+        if self.panda_lint_count()>0 && self.panda_lint_rect().contains(x,y){self.set_cursor_icon(CursorIcon::Pointer);return;}
+        if let Some(page)=self.settings_page(){
+            self.set_cursor_icon(match page.action(x,y){
+                Some(crate::app::panda::settings::Action::Field(_))=>CursorIcon::Text,
+                Some(_)=>CursorIcon::Pointer,None=>CursorIcon::Default
+            });
+            return;
+        }
         // 提示框和菜单可叠加于设置与对话框之上，故先行判断，打开期间一律显示箭头。
         if self.modal_open() {
             self.set_cursor_icon(CursorIcon::Default);
+            return;
+        }
+        if self.panda.is_some() && self.search_dialog.open {
+            self.set_cursor_icon(if self.panda_query_rect().contains(x, y) {
+                CursorIcon::Text
+            } else {
+                CursorIcon::Default
+            });
+            return;
+        }
+        if self.panda_compact() && self.layout.tabs.contains(x,y) && self.panda.as_ref().is_some_and(|l|!l.capture) {
+            self.set_cursor_icon(if self.panda_title_rect().contains(x,y){CursorIcon::Text}
+            else if self.panda_popup_buttons().iter().any(|(r,_)|r.contains(x,y)){CursorIcon::Pointer}
+            else {CursorIcon::Default});
+            return;
+        }
+        if self.pointer.drag == Drag::None
+            && let Some(action) = self.panda_header_target(x, y)
+        {
+            self.set_cursor_icon(if matches!(action, "title" | "/") {
+                CursorIcon::Text
+            } else {
+                CursorIcon::Pointer
+            });
             return;
         }
         if self.pointer.drag == Drag::PageCanvas {

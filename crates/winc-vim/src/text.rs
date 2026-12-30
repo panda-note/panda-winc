@@ -262,6 +262,7 @@ pub(crate) struct Scan<'a, T: Lines> {
     len: usize,
     /// 当前行的全部字符；只在行内容不是借用时建立，避免按偏移取字符时反复扫描。
     chars: Option<Vec<char>>,
+    word_ends: std::cell::OnceCell<Vec<usize>>,
 }
 
 impl<'a, T: Lines> Scan<'a, T> {
@@ -277,6 +278,7 @@ impl<'a, T: Lines> Scan<'a, T> {
             content: text.line_content(line),
             len: 0,
             chars: None,
+            word_ends: Default::default(),
         };
         scan.load();
         scan.col = pos.saturating_sub(text.line_start(line)).min(scan.len);
@@ -285,6 +287,7 @@ impl<'a, T: Lines> Scan<'a, T> {
 
     /// 读入当前行。
     fn load(&mut self) {
+        self.word_ends.take();
         self.content = self.text.line_content(self.line);
         self.chars = match &self.content {
             Line::Slice(_) => None,
@@ -341,7 +344,23 @@ impl<'a, T: Lines> Scan<'a, T> {
 
     /// 返回当前位置字符的类别，行尾算作空白；`big` 的含义见 [`class`]。
     pub(crate) fn class(&self, big: bool) -> u32 {
-        class(self.char(), big)
+        let current = self.char();
+        if !big
+            && matches!(
+                current,
+                Some('\u{3400}'..='\u{9fff}' | '\u{20000}'..='\u{323af}')
+            )
+        {
+            // Vim uses character offsets, not UTF-8 byte positions. Keep W whitespace-only.
+            static JIEBA: std::sync::LazyLock<jieba_rs::Jieba> =
+                std::sync::LazyLock::new(jieba_rs::Jieba::new);
+            let ends = self.word_ends.get_or_init(|| {
+                let line = self.content.slice().to_string();
+                JIEBA.cut(&line, false).into_iter().map(|t| t.end).collect()
+            });
+            return 0x110000 + ends.partition_point(|&end| end <= self.col) as u32;
+        }
+        class(current, big)
     }
 
     /// 向前移动一个字素。

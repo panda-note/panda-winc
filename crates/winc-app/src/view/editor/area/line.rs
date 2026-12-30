@@ -414,6 +414,12 @@ impl Screen<'_> {
         lexical: &[Token],
         (tokens, merged_tokens): (&mut Vec<Token>, &mut Vec<Token>),
     ) {
+        if self.app.config.markdown_syntax_highlighting == Some(false)
+            && self.doc.highlighter.language().id == "markdown"
+        {
+            tokens.clear();
+            return;
+        }
         // 只为前 `MAX_LINE_CHARS` 个字符着色，其后按普通文本绘制。超长行不改变下一行的高亮状态，
         // 与高亮状态推算的规则相同（截断处可能位于字符串中间）；不换行时只需着色到编辑区右边缘。
         let mut colored = if windowed && self.doc.delimiter().is_none() {

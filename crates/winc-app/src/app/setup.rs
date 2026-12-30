@@ -65,7 +65,8 @@ impl App {
     ///
     /// 是否完成记在状态中（`State::setup_pending`），各窗口和各进程看到的是同一份。
     pub(crate) fn setup_shown(&self) -> bool {
-        self.state.setup_pending && self.editor.workspace.is_none() && self.editor.active.is_none()
+        self.panda.is_none() && self.state.setup_pending
+            && self.editor.workspace.is_none() && self.editor.active.is_none()
     }
 
     /// 窗口建好后调用：开始页显示「首次设置」时播放启动动画。

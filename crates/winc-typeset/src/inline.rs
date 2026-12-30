@@ -738,13 +738,7 @@ impl Cx<'_, '_> {
                     m.ascent + m.descent + pad * 2.0,
                 );
                 // 高亮底色：优先使用行内自定义背景色，否则按主题给出默认荧光笔底色。
-                let color = st.background.unwrap_or_else(|| {
-                    if self.dark {
-                        Color::hex(0xbb8009).alpha(0.3)
-                    } else {
-                        Color::hex(0xfff8c5)
-                    }
-                });
+                let color = st.background.unwrap_or(self.colors.mark);
                 if color.a > 0.0 {
                     out.insert(
                         group,
