@@ -21,6 +21,7 @@ pub(crate) mod link;
 mod list_edge;
 pub(crate) mod local_paste;
 mod locate;
+mod managed;
 pub(crate) mod output;
 mod paste;
 mod pointer;
@@ -68,7 +69,7 @@ pub(crate) use helper::TERMINAL_ENV;
 pub(crate) use link::TermLink;
 pub(crate) use pointer::BlockHit;
 #[cfg(any(target_os = "macos", target_os = "linux", test))]
-pub(crate) use tab::Point;
+pub(crate) use tab::SelectionRange;
 pub(crate) use tab::{SETTLE, TabEnd, TabMark, TermSplit, TermTab, ViewRow};
 
 /// 面板在下面时的默认高度（逻辑像素，含标签栏）。
@@ -593,6 +594,11 @@ impl App {
         self.config.terminal_enabled.unwrap_or(false)
     }
 
+    /// 新终端的回滚缓冲行数。已创建的终端保留启动时的容量。
+    pub(in crate::app) fn terminal_scrollback(&self) -> u32 {
+        self.config.terminal_scrollback.unwrap_or(SCROLLBACK)
+    }
+
     /// 对比度保护的最低对比度（`terminal.minimumContrast`，0 表示关）。
     pub(crate) fn terminal_contrast(&self) -> f32 {
         self.config
@@ -807,7 +813,7 @@ impl App {
                 t!("cmd-close-folder"),
             ),
             CloseRequest::Tabs(..) => (t!("terminal-close-confirm-detail"), t!("common-close")),
-            CloseRequest::CloseWindow => (
+            CloseRequest::CloseWindow { .. } => (
                 t!("terminal-close-window-confirm-detail"),
                 t!("cmd-close-window"),
             ),
@@ -815,7 +821,7 @@ impl App {
         if self.window.handle.is_some() {
             // macOS 上关闭最后一个窗口时窗口只是隐藏，终端继续运行：先显示窗口，确认框才可见。
             self.show_window();
-            let shown = self.show_confirm(&message, detail, button, move |ok| {
+            let shown = self.show_question(&message, detail, button, move |ok| {
                 Some(UserEvent::TerminalQuit(ok))
             });
             // 没有弹出时不记「正在确认」：否则退出、关窗口一直等一个不会来的回答。这次关闭
@@ -940,15 +946,18 @@ impl App {
     }
 
     /// `busy` 是还在运行的程序：按设置先确认，再关掉终端 `id`（`whole` 为真时连同它所在的
-    /// 整个标签）。
+    /// 整个标签）。插件受管的终端不确认，只收在后台。
     fn confirm_terminal_close(&mut self, id: u16, busy: Option<String>, whole: bool) {
+        if self.terminal_parks_on_close(id) {
+            return self.park_terminal(id);
+        }
         let busy = busy.filter(|_| self.config.terminal_confirm_close != Some(false));
         if let Some(busy) = busy
             && self.window.handle.is_some()
         {
             let message = t!("terminal-close-confirm", name = busy);
             let detail = t!("terminal-close-confirm-detail");
-            self.show_confirm(&message, detail, t!("common-close"), move |ok| {
+            self.show_question(&message, detail, t!("common-close"), move |ok| {
                 ok.then_some(UserEvent::TerminalClose(id, whole))
             });
             return;

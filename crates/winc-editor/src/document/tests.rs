@@ -170,6 +170,32 @@ fn rejects_binary_and_marks_invalid_utf8_readonly() {
 }
 
 #[test]
+fn reloading_gbk_keeps_four_byte_characters_writable_unless_gbk_was_chosen() {
+    let dir = scratch("reload-gbk");
+    let path = dir.join("text.txt");
+    let gbk = Encoding::Legacy(encoding_rs::GBK);
+    let gb18030 = Encoding::Legacy(encoding_rs::GB18030);
+    fs::write(&path, gbk.encode("中文\r\n").unwrap()).unwrap();
+    let mut auto = Document::open(DocumentId(1), path.clone()).unwrap();
+    // 模拟上次回退到 GBK，不改动并行测试共用的回退列表。
+    auto.encoding = gbk;
+    let mut manual = Document::open(DocumentId(2), path.clone()).unwrap();
+    manual.reopen_with_encoding(gbk).unwrap();
+
+    fs::write(&path, gb18030.encode("中文𠀀\r\n").unwrap()).unwrap();
+    assert_eq!(manual.sync_with_disk().unwrap(), DiskChange::Reloaded);
+    assert_eq!(manual.encoding, gbk);
+    auto.sync_with_disk().unwrap();
+    auto.execute(Command::Insert("!".into()), 10, 4);
+    auto.save().unwrap();
+    assert_eq!(
+        fs::read(&path).unwrap(),
+        gb18030.encode("!中文𠀀\r\n").unwrap()
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn other_encodings_open_edit_and_save_back() {
     let dir = scratch("encodings");
 
@@ -951,6 +977,41 @@ fn restore_page_after_load_preserves_adopted_bookmarks_breakpoints_and_folds() {
     assert!(editor.restore_page(index, "插件页面"));
     assert_eq!(editor.all_bookmarks().get(&path), Some(&marks));
     assert_eq!(editor.all_folds().get(&path), Some(&folds));
+
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// 重新打开关闭过的文件可以继续撤销。关闭之后文件被其他程序改过时，原来的历史不能再用。
+#[test]
+fn a_reopened_file_undoes_earlier_edits_only_while_its_content_is_unchanged() {
+    let dir = scratch("closed-history");
+    let path = dir.join("a.txt");
+    fs::write(&path, "one\n").unwrap();
+    let mut editor = crate::Editor::default();
+    let undone_after_reopening = |editor: &mut crate::Editor| {
+        let mut closed = editor.close(0).unwrap();
+        editor.keep_history(&mut closed);
+        editor.open(&path);
+        editor.documents[0].execute(Command::Undo, 10, 4);
+        editor.documents[0].text().rope().unwrap().to_string()
+    };
+
+    editor.open(&path);
+    editor.documents[0].execute(Command::Insert("zero ".into()), 10, 4);
+    editor.documents[0].save().unwrap();
+    assert_eq!(undone_after_reopening(&mut editor), "one\n");
+
+    editor.documents[0].execute(Command::Redo, 10, 4);
+    // 外部程序等长改写并保留原时间戳时，撤销不能删除新写入的内容。
+    let stamp = fs::metadata(&path).unwrap().modified().unwrap();
+    fs::write(&path, "five one\n").unwrap();
+    fs::File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_modified(stamp)
+        .unwrap();
+    assert_eq!(undone_after_reopening(&mut editor), "five one\n");
 
     fs::remove_dir_all(&dir).unwrap();
 }

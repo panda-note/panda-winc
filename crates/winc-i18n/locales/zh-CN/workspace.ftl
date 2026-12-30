@@ -8,7 +8,7 @@ workspace-quoted-name = 「{ $name }」
 
 ## 文件树和侧栏
 
-workspace-tree-expand-limit = 目录过多，仅展开前 { $count } 个
+workspace-tree-expand-limit = 文件或目录过多，仅展开了部分目录
 workspace-tree-folder-hidden = 该目录未在文件树中显示
 workspace-tree-invalid-name = 名称无效
 workspace-tree-name-taken = 已存在同名项
@@ -25,6 +25,7 @@ workspace-tree-tool-new-folder = 新建目录
 workspace-tree-tool-refresh = 刷新目录
 workspace-reloaded-from-disk = 已从磁盘重新加载
 workspace-tree-tool-collapse-all = 折叠所有目录
+workspace-tree-tool-expand-all = 展开所有目录
 workspace-tree-tool-locate = 定位当前文件
 workspace-sidebar-files = 文件
 workspace-sidebar-search = 搜索
@@ -493,6 +494,11 @@ workspace-status-vim-insert = 插入
 workspace-status-vim-visual = 可视
 workspace-status-vim-visual-line = 可视 行
 workspace-status-vim-visual-block = 可视 块
+workspace-status-vim-select = 选择
+workspace-status-vim-filter-select = 选中：
+workspace-status-vim-filter-split = 拆分：
+workspace-status-vim-filter-keep = 保留：
+workspace-status-vim-filter-remove = 去掉：
 workspace-status-vim-replace = 替换
 workspace-status-vim-recording = 记录 @{ $name }
 workspace-status-vim-confirm = 替换为 { $text }？（y/n/a/q/l）

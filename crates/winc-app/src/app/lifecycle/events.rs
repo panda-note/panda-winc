@@ -594,7 +594,10 @@ impl App {
                 state: ElementState::Pressed,
                 button,
                 ..
-            } => self.on_mouse_down(button),
+            } => {
+                self.clear_tab_number_hints();
+                self.on_mouse_down(button);
+            }
             WindowEvent::MouseInput {
                 state: ElementState::Released,
                 button,
@@ -619,6 +622,17 @@ impl App {
     ///
     /// `App` 的实际焦点只在这里改写，绘制后台窗格时临时隐藏。
     pub(in crate::app) fn set_focus(&mut self, focus: Focus) {
+        // 焦点交还正文时结束查找对选区的管理。切换标签时，查找条可能仍属于上一个文档。
+        if focus == Focus::Editor {
+            self.bars.find.selected_match = None;
+        } else if self.focus == Focus::Editor {
+            // 离开正文后，迟到的引用查询不能用符号名覆盖用户正在输入的搜索词。
+            self.cancel_pending_navigation();
+            self.vim_commit_insert_prefix();
+        }
+        if self.focus == Focus::PageField && focus != Focus::PageField {
+            self.vim_commit_insert_prefix();
+        }
         self.focus = focus;
         self.settle_focus();
     }
@@ -668,6 +682,7 @@ impl App {
             self.dismiss_hover_card();
         }
         self.pointer.modifiers = state;
+        self.update_tab_number_hints();
     }
 
     /// 窗口获得或失去焦点时的处理：光标闪烁、检查磁盘上的改动、自动保存等。
@@ -685,6 +700,7 @@ impl App {
         self.update_foreground(focused);
         // 离开窗口时停止录制按键，菜单项的快捷键随之恢复，不影响别的窗口和应用。
         if !focused {
+            self.clear_tab_number_hints();
             self.cancel_touch();
             self.set_recording(false);
             self.frame.after_paint = None;
@@ -698,6 +714,10 @@ impl App {
             self.reload_state();
             self.refresh_plugin_secrets();
         } else {
+            if self.editing_stepper() {
+                self.settings_leave_field();
+            }
+            self.vim_commit_insert_prefix();
             self.cancel_chord();
             self.dismiss_command_popup();
             // 离开窗口时关掉窗口内画出来的菜单：回来时它已经不对应当前看到的位置。
@@ -741,9 +761,6 @@ impl App {
             UserEvent::BrowserOpened(result, dirty) => self.browser_opened(result, dirty),
             UserEvent::TerminalLinkResolved(path, is_dir) => {
                 self.open_terminal_resolved(path, is_dir);
-            }
-            UserEvent::ProjectConfigReady(path, result) => {
-                self.project_config_ready(path, result);
             }
             #[cfg(all(unix, not(target_os = "macos")))]
             UserEvent::PickFailed(kind, error) => self.pick_failed(kind, error.as_deref()),
@@ -831,6 +848,10 @@ impl App {
             }
             UserEvent::GitSwitchBranch(branch, stash) => self.switch_branch(branch, stash),
             UserEvent::GitForcePush => self.run_git_sync(true),
+            UserEvent::GitPullAndPush(push, rebase) => self.pull_and_push(push, rebase),
+            UserEvent::GitPushCanceled(message) => {
+                self.notify_with(NoticeKind::Error, message, NoticeAction::GitOutput);
+            }
             UserEvent::GitForcePushDialog => self.submit_forced_push(),
             UserEvent::GitCommitTodo(ok) => self.todo_confirmed(ok),
             UserEvent::GitSyncConfirmed(never) => self.sync_confirmed(never),
@@ -839,14 +860,7 @@ impl App {
             UserEvent::GitProgress => self.clone_progressed(),
             UserEvent::GitCommitStageAll(ok, never) => self.stage_all_confirmed(ok, never),
             UserEvent::GitCommitUnmarked(agreed) => self.unmarked_confirmed(agreed),
-            UserEvent::GitCommitAndPush(stages) => {
-                self.agree_stage_all(stages);
-                self.git_commit_and_push();
-            }
-            UserEvent::GitCommitAndSync(stages) => {
-                self.agree_stage_all(stages);
-                self.git_commit_and_sync();
-            }
+            UserEvent::GitCommitPushConfirmed(ok) => self.commit_push_confirmed(ok),
             UserEvent::GitUndoCommit => self.undo_last_commit(),
             UserEvent::ReplaceAllConfirmed(version, replacement) => {
                 self.replace_all_confirmed(version, replacement)
@@ -1185,8 +1199,12 @@ impl App {
             }
         }
         earliest(&mut wake, self.reading_tick(now));
+        let files = self.visible_files_tick(now);
+        earliest(&mut wake, files);
         earliest(&mut wake, self.terminal_settle_tick(now));
+        earliest(&mut wake, self.hold_terminal_preedit(now));
         earliest(&mut wake, self.auto_save_tick(now));
+        earliest(&mut wake, self.tab_number_hints_tick(now));
         let copying = self.copy_tick(now);
         earliest(&mut wake, copying);
         earliest(&mut wake, self.code_tick(now));

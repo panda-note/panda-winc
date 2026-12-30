@@ -141,6 +141,8 @@ git-op-tag-delete-remote = deleting tag “{ $name }” from the remote
 git-no-remote = No remote is configured
 git-branch-favorite = Add to Favorites
 git-branch-unfavorite = Remove from Favorites
+git-branch-pin-trunk = Pin to Left in Graph
+git-branch-unpin-trunk = Unpin from Left in Graph
 git-branch-rename = Rename Branch…
 git-branch-copy-name = Copy Branch Name
 git-branch-copied = Copied branch name “{ $name }”
@@ -428,6 +430,11 @@ git-commit-done = Committed { $oid }: { $subject }
 git-commit-failed = Couldn’t commit: { $error }
 git-commit-done-in = Committed { $oid } in “{ $name }”
 git-commit-failed-in = Couldn’t commit in “{ $name }”: { $error }
+git-commit-target-changed = Commit targets changed. Check the selected repositories and try again.
+git-commit-push-only-others = { $count ->
+    [one] Commit and push 1 file in “{ $names }” only.
+   *[other] Commit and push { $count } files in “{ $names }” only.
+}
 git-commit-push-others = { $count ->
     [one] Also pushes 1 repository: { $names }
    *[other] Also pushes { $count } repositories: { $names }
@@ -489,6 +496,14 @@ git-force-push-confirm-detail = { $count ->
    *[other] { $count } upstream commits will be replaced with your rewritten local versions. If others have pushed new commits since, the push is rejected.
 }
 git-force-push-confirm-button = Force Push
+git-push-rejected = { $count ->
+    [one] The push was rejected because the upstream has 1 new commit
+   *[other] The push was rejected because the upstream has { $count } new commits
+}
+git-push-rejected-detail = Choose how to combine them with your local commits. The push is then tried again.
+git-push-rejected-rebase = Rebase
+git-push-rejected-merge = Merge
+git-push-remote-changed = The remote URL changed. Confirm the push destination again.
 git-force-push-to-confirm = Force push to “{ $remote }/{ $target }”?
 git-force-push-to-confirm-detail =
     Replacing the remote branch with “{ $source }” may discard remote-only commits.
@@ -547,6 +562,7 @@ git-pull-form-rebase-hint = Put local commits after the pulled ones
 git-pull-form-pulling = Pulling…
 git-pull-form-branch-missing = This remote branch isn’t here yet; fetch first
 git-commit-stage-all-confirm = Stage all changes and commit?
+git-commit-stage-all-in = Stage and commit all changes in “{ $name }”?
 git-commit-stage-all-detail = { $count ->
     [one] Nothing is staged. 1 file will be staged and committed.
    *[other] Nothing is staged. { $count } files will be staged and committed.
@@ -593,6 +609,7 @@ git-discard-partial-not-utf8 = “{ $name }” isn’t UTF-8 text, so its change
 git-rollback-nothing-unstaged = No unstaged changes to roll back
 git-rollback-occupied = Rolling back would overwrite “{ $name }”. Move it somewhere else first.
 git-restore-occupied = “{ $name }” is where a folder has to be restored. Move it somewhere else first.
+git-restore-directory = Restoring this file would replace the folder “{ $name }” and its contents. Move the folder first.
 git-stage-partial-not-utf8 = “{ $name }” isn’t UTF-8 text, so its changes can’t be partially staged
 git-stage-failed = Couldn’t update the staging area: { $error }
 git-stage-nothing = The current file has no unstaged changes
@@ -752,6 +769,11 @@ git-commit-button-files = { $count ->
    *[other] Commit { $count } Files
 }
 git-commit-button-all = Commit All
+git-commit-button-all-current = Commit All in This Repository
+git-commit-button-repositories = { $count ->
+    [one] Commit to Other Repository
+   *[other] Commit to { $count } Repositories
+}
 git-commit-push-button = Commit and Push…
 git-commit-amend = Amend Last Commit
 git-commit-into-fixup = Fixup into { $commit }

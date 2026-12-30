@@ -89,6 +89,17 @@ editor-symbol-heading = Heading
 editor-symbol-section = Section
 editor-definition-no-name = No name to look up at the cursor
 editor-no-link = No link at the cursor
+editor-call-hierarchy = Call Hierarchy
+editor-call-incoming = Callers
+editor-call-outgoing = Callees
+editor-call-loading = Loading…
+editor-call-none = No callable symbol at the cursor
+editor-call-failed = Could not load the call hierarchy
+editor-call-expired = Out of date, run again
+editor-call-retry = Expand to retry
+editor-call-recursive = Recursive
+editor-call-no-callers = No callers
+editor-call-no-callees = No callees
 editor-references-waiting = Finding references… · Esc Cancel
 editor-references-timeout = Finding references timed out
 editor-references-disconnected = Language server disconnected
@@ -135,7 +146,7 @@ editor-places-bookmarks-count = { $count ->
         [one] { $count } bookmark
        *[other] { $count } bookmarks
     }
-editor-places-jump-history-count = { $count ->
+editor-places-location-count = { $count ->
         [one] { $count } location
        *[other] { $count } locations
     }
@@ -280,6 +291,7 @@ editor-vim-register-empty = Register { $name } is empty
 editor-vim-register-read-only = Register { $name } can’t be written
 editor-vim-not-found = Pattern not found
 editor-vim-bad-pattern = Unsupported item at character { $column } of the pattern
+editor-vim-no-symbols = The language server hasn’t provided functions or types for this file yet
 editor-vim-no-search = No previous search
 editor-vim-no-mark = Mark { $name } is not set
 editor-vim-bad-command = Not an editor command

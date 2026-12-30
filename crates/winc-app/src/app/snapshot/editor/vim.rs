@@ -1,6 +1,7 @@
 //! Vim 模式的界面测试：开关、模式与光标形状、状态栏、各模式下是否接受文字输入、撤销分组，
 //! 以及与鼠标、应用命令、标签切换的配合。
 
+use winc_config::{VimMapMode, VimMapping};
 use winc_editor::Command;
 use winc_vim::{Code, Mode, Named, notation};
 use winit::keyboard::{Key, NamedKey};
@@ -75,6 +76,57 @@ fn a_change_and_its_typed_text_undo_together_and_repeat() {
     assert_eq!(text(&app), "    one two three\nfour\n");
 
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 在插入模式下用 `jk` 退出。
+fn mapped_app(name: &str) -> (App, PathBuf) {
+    let (mut app, dir) = vim_app(name, "one\n");
+    app.config.vim_keys = vec![VimMapping {
+        mode: VimMapMode::Insert,
+        keys: "jk".into(),
+        to: "<Esc>".into(),
+    }];
+    app.vim_apply_config();
+    (app, dir)
+}
+
+#[test]
+fn insert_mapping_keeps_the_file_clean_and_preserves_redo() {
+    let (mut app, dir) = mapped_app("vim-insert-mapping-clean");
+    keys(&mut app, "iX<Esc>u");
+    keys(&mut app, "ijk");
+    assert_eq!(
+        (text(&app).as_str(), app.vim_mode()),
+        ("one\n", Some(Mode::Normal))
+    );
+    assert!(!app.editor.active().unwrap().is_dirty());
+
+    keys(&mut app, "<C-r>");
+    assert_eq!(text(&app), "Xone\n");
+
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn pending_insert_is_saved_before_the_selection_changes() {
+    let (mut app, dir) = mapped_app("vim-insert-before-save");
+    keys(&mut app, "ij");
+    app.save_active();
+    app.wait_for_saves();
+    assert_eq!(
+        std::fs::read_to_string(dir.join("vim.txt")).unwrap(),
+        "jone\n"
+    );
+
+    // 再输入一个前缀后全选，超时不能用它替换刚选中的正文。
+    keys(&mut app, "j");
+    assert!(app.run_action(winc_keymap::Action::SelectAll));
+    let _ = app.vim_tick(std::time::Instant::now() + std::time::Duration::from_secs(2));
+    assert_eq!(text(&app), "jjone\n");
+    let doc = app.editor.active().unwrap();
+    assert_eq!(doc.selection, Selection::new(0, doc.text().end_pos()));
+
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -481,7 +533,16 @@ fn panda_offline_workspace() {
     }
     app.run_menu_command(MenuCommand::PageOption(2));
     assert!(app.popup().is_some());
-    assert!(app.popup_logical_key(&Key::Character("2026".into())));
+    let tab = Key::Named(NamedKey::Tab);
+    app.popup_logical_key(&tab);
+    let first = app.popup().unwrap().levels[0].hover.unwrap();
+    app.popup_logical_key(&tab);
+    assert_ne!(app.popup().unwrap().levels[0].hover, Some(first));
+    app.pointer.modifiers = winit::keyboard::ModifiersState::SHIFT;
+    app.popup_logical_key(&tab);
+    app.pointer.modifiers = winit::keyboard::ModifiersState::empty();
+    assert_eq!(app.popup().unwrap().levels[0].hover, Some(first));
+    app.popup_logical_key(&Key::Character("2026".into()));
     assert_eq!(app.popup().unwrap().query, "2026");
     app.popup_logical_key(&Key::Named(NamedKey::Enter));
     assert!(app.popup().is_none());
@@ -699,4 +760,12 @@ fn panda_offline_workspace() {
         "@capture"
     );
     assert!(!p.with_extension("quick").exists());
+}
+
+/// Helix 键位按英文名执行的命令都存在。
+#[test]
+fn helix_keys_name_existing_commands() {
+    for name in winc_vim::helix_app_commands() {
+        assert!(crate::app::vim::named_action(name).is_some(), "{name}");
+    }
 }

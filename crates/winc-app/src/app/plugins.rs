@@ -104,7 +104,9 @@ pub(in crate::app) use contributions::{Bins, effective_lsp_commands};
 pub(crate) use discover::choice_text;
 pub use docs::PluginDocEvent;
 #[cfg(test)]
-pub(crate) use docs::{MAX_DOC_BYTES, MAX_OVERVIEW_BYTES};
+pub(crate) use docs::MAX_DOC_BYTES;
+#[cfg(all(test, not(feature = "panda")))]
+pub(crate) use docs::MAX_OVERVIEW_BYTES;
 pub(crate) use docs::{confined_file, confined_path, read_doc_image};
 pub(crate) use editor_defaults::rulers;
 pub(crate) use git::{PluginGitForm, PluginGitOutcome};
@@ -583,7 +585,7 @@ pub(crate) struct Plugins {
     updates: updates::PluginUpdateState,
     docs: docs::DocTabs,
     /// 本窗口打开的插件页面。
-    pages: pages::PluginPages,
+    pub(in crate::app) pages: pages::PluginPages,
     /// 终端停靠栏中的页面标签。
     dock: dock_pages::DockPages,
     previews: preview_pages::Previews,
@@ -727,11 +729,11 @@ impl App {
         }
     }
 
-    /// 取消插件值的输入状态、关闭按插件下标定位的右键菜单，并清理重置链接命中区。
+    /// 取消插件值的输入状态、关闭按插件下标定位的右键菜单，并清理恢复按钮的点击区域。
     pub(super) fn clear_plugin_ui_interaction(&mut self, cancel_editing: bool) {
         self.hits
             .reset_links
-            .retain(|(setting, _)| !matches!(setting, Setting::PluginValue(..)));
+            .retain(|link| !matches!(link.setting, Setting::PluginValue(..)));
         self.pointer.settings_plugin_pressed = None;
         if cancel_editing
             && self
@@ -751,6 +753,8 @@ impl App {
                     | MenuTarget::Snippet(_)
                     | MenuTarget::Language(_)
                     | MenuTarget::AddLanguage(_)
+                    | MenuTarget::AddDebugLanguage
+                    | MenuTarget::DebugLanguage(_)
                     | MenuTarget::SkipOnSave
             )
         }) {
@@ -1324,13 +1328,8 @@ impl App {
         if plugin.approved(&self.state, &self.config.plugins_active) {
             if let Some(key) = requested {
                 self.allow_project_plugin(key, approval.project_allowed(), approval.folder, false);
-            } else if let Ok(manifest) = &plugin.manifest {
-                self.enable_plugin(
-                    approval.id,
-                    &approval.folder,
-                    !manifest.language_servers.is_empty(),
-                    !manifest.debuggers.is_empty(),
-                );
+            } else {
+                self.enable_plugin(approval.id, &approval.folder);
             }
             return;
         }
@@ -1394,14 +1393,13 @@ impl App {
             return;
         };
         let change = approval.change.take();
-        let plugin = (catalog.plugins.iter())
-            .find(|plugin| plugin.approval().as_ref() == Some(&approval))
-            .and_then(|plugin| plugin.manifest.as_ref().ok());
-        let Some(plugin) = plugin else {
+        if !catalog
+            .plugins
+            .iter()
+            .any(|plugin| plugin.approval().as_ref() == Some(&approval))
+        {
             return;
-        };
-        let servers = !plugin.language_servers.is_empty();
-        let debuggers = !plugin.debuggers.is_empty();
+        }
         let id = approval.id.clone();
         let enabling = change.is_none().then(|| approval.folder.clone());
         self.update_state(move |state| {
@@ -1421,7 +1419,7 @@ impl App {
             .shared
             .request(crate::winc::Request::PluginGrantsChanged(self.link.key));
         if let Some(folder) = enabling {
-            self.enable_plugin(id, &folder, servers, debuggers);
+            self.enable_plugin(id, &folder);
         } else {
             self.refresh_plugins();
             self.request_redraw();
@@ -1429,11 +1427,11 @@ impl App {
     }
 
     /// 应用已获批准的启用决定，不改写其他窗口可能已经调整的权限。
-    fn enable_plugin(&mut self, id: String, folder: &Path, servers: bool, debuggers: bool) {
+    /// 语言服务器和调试在自动模式下随插件生效，保留用户明确设置的禁用。
+    fn enable_plugin(&mut self, id: String, folder: &Path) {
         self.forget_used_plugin(&id);
         self.config.plugins_active.insert(id, true);
         self.save_config();
-        self.allow_tools(servers, debuggers);
         self.refresh_plugins();
         self.notify_pending_permissions(folder);
         self.request_redraw();

@@ -63,6 +63,9 @@ pub(super) fn draw_goto(app: &mut App, frame: &mut Frame<'_>) {
                 t!("workspace-rename-branch-placeholder"),
                 t!("workspace-rename-branch-hint").to_owned(),
             ),
+            crate::app::PromptKind::RenameSymbol { .. } => {
+                (t!("cmd-lsp-rename"), "", t!("lsp-rename-hint").to_owned())
+            }
             crate::app::PromptKind::NewChangelist { .. } => (
                 t!("git-changelist-new-title"),
                 t!("git-changelist-new-placeholder"),
@@ -74,9 +77,9 @@ pub(super) fn draw_goto(app: &mut App, frame: &mut Frame<'_>) {
                 t!("git-changelist-rename-hint").to_owned(),
             ),
             // Vim 模式的命令行与查找画在状态栏所在的一行，不经此处。
-            crate::app::PromptKind::VimSearch { .. } | crate::app::PromptKind::VimCommand => {
-                ("", "", String::new())
-            }
+            crate::app::PromptKind::VimSearch { .. }
+            | crate::app::PromptKind::VimCommand
+            | crate::app::PromptKind::VimFilter(_) => ("", "", String::new()),
         };
         // 右侧的说明最多占一半宽度，保证输入框留有空间。
         let (size, max) = (app.fonts.ui_small, bar.w / 2.0);
@@ -454,7 +457,7 @@ fn draw_picker_card(app: &mut App, frame: &mut Frame<'_>) {
         draw_file_icon(frame, app, (row.x + PICKER_ICON_X, cy), name, clip);
 
         // 查询命中的字用强调色标出，文件名和目录名分别标注。
-        let matched = app.picker_matched(i);
+        let matched = app.overlays.picker.index.matched(file);
         let dir_len = file.path.chars().count() - name.chars().count();
         let in_name: Vec<usize> = matched
             .iter()
@@ -1343,14 +1346,7 @@ pub(super) fn draw_conflict(
 
 /// 快速打开是否只写了位置（`:行`）：在当前文件中跳转，不列出文件。
 fn picker_goes_to_line(app: &App) -> bool {
-    app.picker_in_text_mode()
-        && app
-            .overlays
-            .picker
-            .input
-            .text()
-            .trim_start()
-            .starts_with(':')
+    app.picker_in_text_mode() && app.overlays.picker.position_query().is_some()
 }
 
 /// 快速打开中只写位置时的说明：转到哪一处，或选中哪一段。
