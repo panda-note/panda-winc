@@ -60,6 +60,15 @@ jobs:
             }
           }
           "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Use current snapshot tests when only tests and release automation changed
+        if: inputs.retry_tag != ''
+        shell: pwsh
+        run: |
+          $tests = 'crates/winc-app/src/app/snapshot'
+          git diff --quiet HEAD $env:GITHUB_SHA -- . ":(exclude)$tests" ':(exclude).github/workflows' ':(exclude)release/panda/README.md'
+          if ($LASTEXITCODE -eq 1) { exit 0 }
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git restore --source=$env:GITHUB_SHA --worktree -- $tests
       - name: Test Panda and the Windows resources
         shell: pwsh
         run: |
@@ -68,6 +77,13 @@ jobs:
           cargo test --locked -p panda-core -p winc-i18n -p winc-theme -p winc-config -p winc-typeset --lib
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cargo test --locked -p winc-app --features panda --lib -- panda_ release_notes:: shell_integration:: app::snapshot::editor::vim:: app::input::keyboard::ime:: app::snapshot::preview:: app::preview::markdown::tests:: --test-threads=1
+      - name: Restore the exact tagged tree before packaging
+        if: inputs.retry_tag != ''
+        shell: pwsh
+        run: |
+          git restore --source=HEAD --worktree -- crates/winc-app/src/app/snapshot
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git diff --exit-code HEAD
       - name: Build optimized Windows x64 executable
         if: github.event_name != 'pull_request'
         run: cargo build --release --locked -p winc --bin panda

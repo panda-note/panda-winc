@@ -574,6 +574,15 @@ fn panda_offline_workspace() {
     assert_eq!(app.palette.accent, cpui_render::Color::hex(0x91CEAC));
     click(&mut app, (mid - 40., cy));
     assert!(app.panda.as_ref().unwrap().todos);
+    // The title is the first line of the task file. Pump the same completion
+    // events as the window before clicking it, even on a slow CI runner.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while app.editor.active().is_some_and(|doc| doc.is_pending()) {
+        assert!(std::time::Instant::now() < deadline, "task file did not finish loading");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        app.poll_loads();
+    }
+    assert_eq!(app.editor.active().unwrap().path.as_ref(), Some(&tasks.join("abc.md")));
     paint(&mut app);
     let title = app.panda_title_rect();
     click(&mut app, (title.x + 20., title.y + 12.));
