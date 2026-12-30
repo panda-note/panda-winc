@@ -25,7 +25,7 @@ git merge --no-commit --no-ff upstream/dev
 
 ## 只打包
 
-在 [Panda Note Windows](https://github.com/panda-note/panda-winc/actions/workflows/panda-release.yml) 选择 **Run workflow → panda**。运行成功后下载 `panda-windows` 构建产物。手动运行和 PR 均不能触发发布。
+在 [Panda Note Windows](https://github.com/panda-note/panda-winc/actions/workflows/panda-release.yml) 选择 **Run workflow → panda**，留空 `retry_tag`。运行成功后下载 `panda-windows` 构建产物。默认手动运行和 PR 均不会发布。
 
 本地使用 Windows x64、Rustup、Visual Studio C++ 构建工具和 Inno Setup 6。在仓库根目录编译后，用 `VERSION` 中的版本号替换下方的 `X.Y.Z`。
 
@@ -41,6 +41,7 @@ ISCC.exe /DReleaseVersion=X.Y.Z release/windows/panda.iss
 1. 在 `panda` 上更新 [VERSION](../../VERSION)，在 [中文](notes-zh-cn.md) 和 [英文](notes-en.md) 的开头各增加一节，标题格式为 `## X.Y.Z · Windows x64`。
 2. 合入产品分支，手动打包并验证旧版本升级、实例、笔记和 Raycast 速记。
 3. 在已验证的提交上创建并单独推送 `panda-vX.Y.Z` 标签。此操作将公开发布。
+4. 若标签已推送且发布失败，在 `panda` 分支手动运行工作流并填写原标签 `retry_tag`。工作流使用标签对应的源码重新验证、打包和公开发布，无需移动标签。
 
 ```console
 git tag -a panda-vX.Y.Z -m "Panda Note X.Y.Z" <已验证的提交>

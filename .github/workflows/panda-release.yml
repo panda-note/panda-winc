@@ -4,6 +4,11 @@ on:
   pull_request:
     branches: [panda]
   workflow_dispatch:
+    inputs:
+      retry_tag:
+        description: 'Retry publication of an existing panda-vX.Y.Z tag. Leave empty to build only.'
+        type: string
+        required: false
   push:
     tags: ['panda-v*']
 
@@ -11,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: panda-windows-${{ github.ref }}
+  group: panda-windows-${{ inputs.retry_tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -32,11 +37,21 @@ jobs:
       - name: Check product version and release ancestry
         id: version
         shell: pwsh
+        env:
+          RETRY_TAG: ${{ inputs.retry_tag }}
         run: |
+          if ($env:RETRY_TAG) {
+            if ($env:GITHUB_REF -cne 'refs/heads/panda' -or $env:RETRY_TAG -cnotmatch '^panda-v[0-9]+\.[0-9]+\.[0-9]+$') {
+              throw "Retry from panda with an existing stable tag"
+            }
+            git checkout --detach "refs/tags/$env:RETRY_TAG"
+            if ($LASTEXITCODE) { throw "Release tag not found" }
+          }
           $version = (Get-Content -Raw VERSION).Trim()
           if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw "Expected a stable VERSION" }
-          if ($env:GITHUB_EVENT_NAME -eq 'push') {
-            if ($env:GITHUB_REF -cne "refs/tags/panda-v$version") { throw "Panda tag must match VERSION" }
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -or $env:RETRY_TAG) {
+            $tag = if ($env:RETRY_TAG) { $env:RETRY_TAG } else { $env:GITHUB_REF_NAME }
+            if ($tag -cne "panda-v$version") { throw "Panda tag must match VERSION" }
             git merge-base --is-ancestor HEAD refs/remotes/origin/panda
             if ($LASTEXITCODE -ne 0) { throw "Release commit must be on panda" }
             foreach ($lang in @('en','zh-cn')) {
@@ -73,7 +88,7 @@ jobs:
           $file = "PandaDesktopNext-$v-windows-x86_64-setup.exe"
           foreach ($path in @('target/release/panda.exe', "release/out/$file")) {
             $info = (Get-Item -LiteralPath $path).VersionInfo
-            if ($info.ProductName -ne 'Panda Note' -or $info.ProductVersion.Trim() -ne $v) {
+            if ($info.ProductName.Trim() -ne 'Panda Note' -or $info.ProductVersion.Trim() -ne $v) {
               throw "Unexpected product or version in $path"
             }
           }
@@ -90,7 +105,7 @@ jobs:
             release/panda/notes-*.md
 
   publish:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/panda-v')
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/panda-v')) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/panda' && inputs.retry_tag != '')
     runs-on: ubuntu-latest
     needs: build
     permissions:
@@ -104,13 +119,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
+          RELEASE_TAG: ${{ inputs.retry_tag || github.ref_name }}
         run: |
           set -euo pipefail
-          test "$GITHUB_REF_NAME" = "panda-v$VERSION"
+          test "$RELEASE_TAG" = "panda-v$VERSION"
           file="PandaDesktopNext-$VERSION-windows-x86_64-setup.exe"
           (cd out && sha256sum -c "$file.sha256")
           awk 'NR > 1 && /^## / {exit} NR > 1 {print}' panda/notes-zh-cn.md > description.md
           test -s description.md
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Panda Note $VERSION" --notes-file description.md \
             "out/$file" "out/$file.sha256" panda/notes-en.md panda/notes-zh-cn.md
